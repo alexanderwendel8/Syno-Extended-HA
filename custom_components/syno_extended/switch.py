@@ -23,8 +23,9 @@ VM_POWER = SwitchEntityDescription(
     translation_key="vm_power",
     device_class=SwitchDeviceClass.SWITCH,
 )
-# States in which the virtual machine is (still) switched on.
-VM_ON_STATES = frozenset({"running", "booting", "shutting_down"})
+# States in which the virtual machine is (still) switched on. A real NAS
+# reports "preparing" between the power-on request and "running".
+VM_ON_STATES = frozenset({"running", "booting", "preparing", "shutting_down"})
 
 
 async def async_setup_entry(

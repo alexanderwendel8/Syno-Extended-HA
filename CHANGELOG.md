@@ -71,6 +71,12 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
   Liste wieder funktioniert.
 - Warnung von Home Assistant 2026.12 zum veralteten Entpacken von `DeviceInfo` beim
   Anlegen des NAS-Geräts behoben.
+- Virtual Machine Manager: Nach dem Einschalten meldet das NAS zunächst den Zustand
+  „wird vorbereitet“; der Schalter zeigte die Maschine dabei noch als ausgeschaltet. Der
+  Zustand zählt jetzt wie „bootet“ als eingeschaltet.
+- Virtual Machine Manager: Nach Schalter, Knopf oder Autostart-Auswahl wird der Zustand
+  nach 10 Sekunden noch einmal abgerufen. Bisher erschien der neue Zustand oft erst beim
+  nächsten regulären Abruf, weil das NAS direkt nach dem Befehl noch den alten meldet.
 
 ### Entwicklung
 

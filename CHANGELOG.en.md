@@ -69,6 +69,12 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
   list works again.
 - Fixed the warning of Home Assistant 2026.12 about the deprecated unpacking of
   `DeviceInfo` when the NAS device is created.
+- Virtual Machine Manager: after powering on, the NAS first reports the state
+  "preparing"; the switch still showed the machine as off. The state now counts as
+  switched on, like "booting".
+- Virtual Machine Manager: after the switch, the button or the autostart select, the state
+  is fetched once more after 10 seconds. Until now the new state often only appeared at the
+  next regular update, because the NAS still reports the old one right after the request.
 
 ### Development
 
