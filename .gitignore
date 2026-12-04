@@ -6,3 +6,8 @@ __pycache__/
 .coverage.*
 coverage.xml
 htmlcov/
+# Synology documentation: copyrighted, not part of this public repository.
+# Create it locally with tools/fetch_synology_docs.py (see docs/synology/README.md).
+docs/synology/pdf/
+docs/synology/text/
+docs/synology/developer-guide/

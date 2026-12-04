@@ -37,3 +37,7 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 ### Documentation
 
 - README and changelog in German and English, development rules in `CLAUDE.md`.
+- Index of the official Synology developer documentation in `docs/synology/` (list of
+  documents, `SYNO.*` APIs with document and page, source URLs) and the script
+  `tools/fetch_synology_docs.py`, which downloads the documents locally. The documents
+  themselves are copyrighted and are not added to the repository.

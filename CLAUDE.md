@@ -3,9 +3,13 @@
 - Die Integration (`custom_components/syno_extended`, Domain `syno_extended`) bindet ein
   Synology NAS über die **DSM Web API** an. Grundlage ist der „DSM Login Web API Guide“
   von Synology: `SYNO.API.Info` liefert Pfad und Versionen einer API, `SYNO.API.Auth`
-  öffnet eine Sitzung, deren ID (`_sid`) jede weitere Anfrage mitschickt.
+  öffnet eine Sitzung, deren ID (`_sid`) jede weitere Anfrage mitschickt
+  (lokal: `docs/synology/text/dsm-login-web-api.md`).
 - Basis-URL: `https://{host}:{port}/webapi/<Pfad>` (Standard-Port 5001). Nur HTTPS, weil
   das Passwort übertragen wird; Parameter stehen im Request-Body, nicht in der URL.
+- `SYNO.DSM.Info` (Systemdaten) steht in keinem der offiziellen Guides; für solche
+  DSM-internen APIs gibt es keine offizielle Dokumentation. Verhalten am echten NAS prüfen
+  und im Docstring vermerken, dass die API nicht dokumentiert ist.
 - Alle HTTP-Aufrufe laufen über `custom_components/syno_extended/api.py`.
   Jede Client-Methode nennt im Docstring die aufgerufene API und Methode
   (z. B. `SYNO.DSM.Info`, `getinfo`). Neue APIs in `API_VERSIONS` eintragen, damit Pfad
@@ -29,6 +33,26 @@
   `tests/test_docs.py` prüft die Übereinstimmung; neue Changelog-Rubriken dort eintragen.
 - Releases: Ablauf und wiederverwendbare Vorlage in `.claude/skills/release/SKILL.md`
   (Version in `manifest.json` + Abschnitt in `CHANGELOG.md`, dann Workflow `release.yml` manuell auf `main` starten).
+
+# Synology-Dokumentation
+
+Unter `docs/synology/` liegt der Index der offiziellen Synology-Entwicklerdoku (DSM und
+Pakete). Bei Fragen zu Synology-APIs zuerst dort nachschlagen statt aus dem Gedächtnis zu
+antworten:
+
+- Überblick und Dokumentliste: `docs/synology/README.md`
+- `SYNO.*`-API → Dokument und Seite: `docs/synology/API_INDEX.md`
+- Volltext: `docs/synology/text/<id>.md`, Seiten über `<!-- page N -->` ansteuern. Die großen
+  Dateien (Surveillance Station: 30.000 Zeilen) nie ganz lesen, sondern per Grep und Offset.
+- Paketentwicklung (SPK, INFO, scripts, Resource Worker): `docs/synology/developer-guide/SUMMARY.md`
+- Die PDFs in `docs/synology/pdf/` nur öffnen, wenn eine Tabelle im Text unklar ist.
+
+`pdf/`, `text/` und `developer-guide/` sind urheberrechtlich geschütztes Material von Synology
+und stehen in `.gitignore`: **nie committen**, das Repository ist öffentlich. Fehlen sie lokal,
+`python3 tools/fetch_synology_docs.py` ausführen (braucht `curl`, `poppler-utils`,
+`beautifulsoup4`, `markdownify` und die Hosts `global.download.synology.com` und
+`help.synology.com`). `API_INDEX.md` und `manifest.json` erzeugt dasselbe Skript: nicht von
+Hand ändern.
 
 # Aktualisierungs-Issues
 

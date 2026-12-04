@@ -128,6 +128,12 @@ in [`.github/scripts/check_updates.py`](.github/scripts/check_updates.py); lokal
 Alle HTTP-Aufrufe laufen über `custom_components/syno_extended/api.py`
 (siehe `CLAUDE.md`).
 
+Unter [`docs/synology/`](docs/synology/README.md) liegt ein Index der offiziellen
+Synology-Entwicklerdokumentation: Dokumentliste, alle `SYNO.*`-APIs mit Dokument und Seite
+sowie die Quell-URLs. Die Dokumente selbst sind urheberrechtlich geschützt und nicht Teil des
+Repositorys; `python3 tools/fetch_synology_docs.py` lädt sie lokal nach `docs/synology/`
+(von Git ignoriert).
+
 ```bash
 pip install -r requirements_test.txt
 pytest

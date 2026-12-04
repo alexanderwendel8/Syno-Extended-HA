@@ -107,7 +107,7 @@ async def test_system_info_logs_in_first() -> None:
         ram_mb=8192,
     )
     discover, login, getinfo = calls(client)
-    assert discover[0] == "https://nas.local:5001/webapi/query.cgi"
+    assert discover[0] == "https://nas.local:5001/webapi/entry.cgi"
     assert discover[1] == {
         "api": "SYNO.API.Info",
         "version": 1,
@@ -159,7 +159,7 @@ async def test_ipv6_host() -> None:
     """IPv6 addresses are put in brackets."""
     client = SynoApiClient(FakeSession(API_INFO, LOGIN), "fd00::1", 5001, "u", "p")
     await client.async_login()
-    assert calls(client)[0][0] == "https://[fd00::1]:5001/webapi/query.cgi"
+    assert calls(client)[0][0] == "https://[fd00::1]:5001/webapi/entry.cgi"
 
 
 @pytest.mark.parametrize(

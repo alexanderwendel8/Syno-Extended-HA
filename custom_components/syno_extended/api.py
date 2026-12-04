@@ -35,8 +35,9 @@ API_INFO = "SYNO.API.Info"
 API_AUTH = "SYNO.API.Auth"
 API_DSM_INFO = "SYNO.DSM.Info"
 
-# Path of SYNO.API.Info; fixed, all other paths are read from its response.
-API_INFO_PATH = "query.cgi"
+# Path of SYNO.API.Info (DSM Login Web API Guide, "Retrieve API Information");
+# fixed, all other paths are read from its response.
+API_INFO_PATH = "entry.cgi"
 
 # Highest API versions this client was written for. The version sent is the
 # lower one of this and the maximum version the NAS reports.
@@ -280,7 +281,8 @@ class SynoApiClient:
     async def async_get_system_info(self) -> SynoSystemInfo:
         """Return model, serial number, DSM version and temperature.
 
-        ``SYNO.DSM.Info``, method ``getinfo``.
+        ``SYNO.DSM.Info``, method ``getinfo``. This API is not part of
+        Synology's public API guides (see ``docs/synology/README.md``).
         """
         data = await self._async_call(API_DSM_INFO, "getinfo")
         if not isinstance(data, Mapping):
