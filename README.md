@@ -169,8 +169,8 @@ der `configuration.yaml`. Zusätzlich gilt:
 - Das Passwort wird im UI als verdecktes Feld angezeigt und nie vorausgefüllt.
 - Passwort, Benutzername, Host, Seriennummer und Geräte-ID werden in Diagnosedaten
   geschwärzt und nicht geloggt.
-- Passwort, Sitzungs-ID und Bestätigungscode werden im Request-Body gesendet,
-  nicht in der URL.
+- Passwort und Bestätigungscode werden im Request-Body gesendet, nicht in der URL.
+  Sitzungs-ID und CSRF-Token (`SynoToken`) stehen in der URL, weil DSM sie dort erwartet.
 - Der Bestätigungscode der 2-Faktor-Authentifizierung wird nicht gespeichert,
   nur die Geräte-ID, die DSM dafür ausstellt. Sie lässt sich in DSM widerrufen.
 - SSL-Prüfung ist standardmäßig aktiviert.

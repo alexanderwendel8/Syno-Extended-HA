@@ -193,6 +193,7 @@ async def _async_validate(
     except SynoOtpRequired:
         return "otp_required"
     except SynoInvalidAuth as err:
+        _LOGGER.debug("Login rejected: %s", err.reason)
         return err.reason
     except SynoApiError as err:
         # Unreachable host, or no DSM Web API at this address.

@@ -84,9 +84,19 @@ class FakeSession:
     def __init__(self, *responses: Any) -> None:
         self.responses = list(responses)
         self.calls: list[tuple[str, dict[str, Any], Any]] = []
+        self.queries: list[dict[str, str] | None] = []
 
-    def post(self, url: Any, data: dict[str, Any], timeout: Any, ssl: Any) -> Any:
-        self.calls.append((str(url), dict(data), ssl))
+    def post(
+        self,
+        url: Any,
+        data: dict[str, Any],
+        timeout: Any,
+        ssl: Any,
+        params: dict[str, str] | None = None,
+    ) -> Any:
+        # Body and URL parameters together; the URL parameters also separately.
+        self.calls.append((str(url), {**data, **(params or {})}, ssl))
+        self.queries.append(params)
         response = self.responses.pop(0)
         if isinstance(response, Exception):
             raise response
@@ -150,6 +160,10 @@ async def test_system_info_logs_in_first() -> None:
         "_sid": "session-1",
         "SynoToken": "token-1",
     }
+    # Session ID and SynoToken go in the URL, everything else in the body;
+    # the login itself has no session yet.
+    queries = client._session.queries  # type: ignore[attr-defined]
+    assert queries == [None, None, {"_sid": "session-1", "SynoToken": "token-1"}]
     # No 2-factor login: no device ID.
     assert client.device_id is None
     # Default certificate verification.
