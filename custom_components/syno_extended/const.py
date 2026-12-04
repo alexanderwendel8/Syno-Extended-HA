@@ -11,5 +11,18 @@ DOMAIN: Final = "syno_extended"
 DEFAULT_PORT: Final = 5001
 DEFAULT_VERIFY_SSL: Final = True
 
+# API groups the user can turn on or off after the connection was set up. The
+# general information about the NAS (SYNO.DSM.Info) is always used and no group.
+CONF_API_GROUPS: Final = "api_groups"
+GROUP_DOWNLOAD_STATION: Final = "download_station"
+GROUP_VIRTUAL_MACHINE_MANAGER: Final = "virtual_machine_manager"
+# Group -> API that tells whether the NAS offers the group (SYNO.API.Info), i.e.
+# whether the package is installed. Names from the official guides
+# ("Download Station Web API", "Virtual Machine Manager API Guide").
+API_GROUPS: Final[dict[str, str]] = {
+    GROUP_DOWNLOAD_STATION: "SYNO.DownloadStation.Info",
+    GROUP_VIRTUAL_MACHINE_MANAGER: "SYNO.Virtualization.API.Guest",
+}
+
 # Polling interval in seconds. The DSM Web API offers no push mechanism.
 DEFAULT_SCAN_INTERVAL: Final = 60

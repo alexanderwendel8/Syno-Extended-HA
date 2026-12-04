@@ -34,6 +34,10 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 - Setup in the user interface (host, port, username, password, SSL verification), plus
   *Reconfigure*, re-authentication when the password is invalid and the option
   *Update interval*.
+- New step **API groups** after a successful login, during initial setup and with
+  *Reconfigure*: the groups **Download Station** and **Virtual Machine Manager** can be
+  turned on or off. Only groups whose package is installed on the NAS are offered.
+  There are no entities for these groups yet.
 
 ### Development
 

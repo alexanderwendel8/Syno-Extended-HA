@@ -27,7 +27,12 @@ from custom_components.syno_extended.api import (
     SynoOtpRequired,
 )
 from custom_components.syno_extended.config_flow import _parse_host
-from custom_components.syno_extended.const import DOMAIN
+from custom_components.syno_extended.const import (
+    CONF_API_GROUPS,
+    DOMAIN,
+    GROUP_DOWNLOAD_STATION,
+    GROUP_VIRTUAL_MACHINE_MANAGER,
+)
 
 from .conftest import CONNECTION, SERIAL, SYSTEM_INFO
 
@@ -52,6 +57,7 @@ async def test_user_flow(hass: HomeAssistant, mock_api: dict[str, AsyncMock]) ->
         CONF_HOST: "nas.local",
         CONF_PORT: 5443,
         CONF_USERNAME: "ha",
+        CONF_API_GROUPS: [],
     }
     assert result["result"].unique_id == SERIAL
     # The session of the validation is closed again.
@@ -270,7 +276,11 @@ async def test_user_flow_with_otp(
             result["flow_id"], {"otp_code": "123 456"}
         )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == {**CONNECTION, CONF_DEVICE_ID: "device-1"}
+    assert result["data"] == {
+        **CONNECTION,
+        CONF_DEVICE_ID: "device-1",
+        CONF_API_GROUPS: [],
+    }
 
 
 async def test_reauth_with_new_device_id(
@@ -332,3 +342,130 @@ async def test_reconfigure_keeps_device_id_of_the_account(
     assert result["reason"] == "reconfigure_successful"
     assert entry.data.get(CONF_DEVICE_ID) == device_id
     assert entry.data[CONF_USERNAME] == username
+
+
+DOWNLOAD_STATION_API = "SYNO.DownloadStation.Info"
+VMM_API = "SYNO.Virtualization.API.Guest"
+
+
+async def test_user_flow_api_groups(
+    hass: HomeAssistant, mock_api: dict[str, AsyncMock]
+) -> None:
+    """After the connection the groups the NAS offers can be turned on or off."""
+    mock_api["available_apis"].return_value = {DOWNLOAD_STATION_API, VMM_API}
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}, data=dict(CONNECTION)
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "api_groups"
+    (key,) = result["data_schema"].schema
+    selector = result["data_schema"].schema[key]
+    assert selector.config["options"] == [
+        GROUP_DOWNLOAD_STATION,
+        GROUP_VIRTUAL_MACHINE_MANAGER,
+    ]
+    # Everything available is preselected.
+    assert key.default() == [GROUP_DOWNLOAD_STATION, GROUP_VIRTUAL_MACHINE_MANAGER]
+    assert set(mock_api["available_apis"].await_args.args[0]) == {
+        DOWNLOAD_STATION_API,
+        VMM_API,
+    }
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_API_GROUPS: [GROUP_VIRTUAL_MACHINE_MANAGER]}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {
+        **CONNECTION,
+        CONF_API_GROUPS: [GROUP_VIRTUAL_MACHINE_MANAGER],
+    }
+    await hass.async_block_till_done()
+    assert result["result"].runtime_data.api_groups == {GROUP_VIRTUAL_MACHINE_MANAGER}
+
+
+async def test_user_flow_only_available_groups(
+    hass: HomeAssistant, mock_api: dict[str, AsyncMock]
+) -> None:
+    """Groups of packages that are not installed are not offered."""
+    mock_api["available_apis"].return_value = {DOWNLOAD_STATION_API}
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}, data=dict(CONNECTION)
+    )
+    (key,) = result["data_schema"].schema
+    assert result["data_schema"].schema[key].config["options"] == [
+        GROUP_DOWNLOAD_STATION
+    ]
+
+    # All groups can be turned off.
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_API_GROUPS: []}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_API_GROUPS] == []
+
+
+async def test_user_flow_without_groups_skips_the_dialog(
+    hass: HomeAssistant, mock_api: dict[str, AsyncMock]
+) -> None:
+    """A NAS that offers no group gets no dialog."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}, data=dict(CONNECTION)
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {**CONNECTION, CONF_API_GROUPS: []}
+
+
+async def test_reconfigure_api_groups(
+    hass: HomeAssistant, mock_api: dict[str, AsyncMock]
+) -> None:
+    """Reconfiguring shows the dialog with the previous choice."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="DS920+",
+        unique_id=SERIAL,
+        # The second group is unknown to this version or no longer offered.
+        data={**CONNECTION, CONF_API_GROUPS: [GROUP_DOWNLOAD_STATION, "removed"]},
+    )
+    entry.add_to_hass(hass)
+    mock_api["available_apis"].return_value = {DOWNLOAD_STATION_API, VMM_API}
+
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], dict(CONNECTION)
+    )
+    assert result["step_id"] == "api_groups"
+    (key,) = result["data_schema"].schema
+    assert key.default() == [GROUP_DOWNLOAD_STATION]
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_API_GROUPS: [GROUP_VIRTUAL_MACHINE_MANAGER, GROUP_DOWNLOAD_STATION]},
+    )
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    # Stored in the order of the groups, not of the input.
+    assert entry.data[CONF_API_GROUPS] == [
+        GROUP_DOWNLOAD_STATION,
+        GROUP_VIRTUAL_MACHINE_MANAGER,
+    ]
+
+
+async def test_reauth_keeps_api_groups(
+    hass: HomeAssistant, mock_api: dict[str, AsyncMock]
+) -> None:
+    """Re-authentication shows no dialog and keeps the groups."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="DS920+",
+        unique_id=SERIAL,
+        data={**CONNECTION, CONF_API_GROUPS: [GROUP_DOWNLOAD_STATION]},
+    )
+    entry.add_to_hass(hass)
+    mock_api["available_apis"].return_value = {DOWNLOAD_STATION_API, VMM_API}
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: "new"}
+    )
+    await hass.async_block_till_done()
+    assert result["reason"] == "reauth_successful"
+    assert entry.data[CONF_API_GROUPS] == [GROUP_DOWNLOAD_STATION]

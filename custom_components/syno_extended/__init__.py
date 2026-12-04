@@ -17,7 +17,7 @@ from .api import (
     SynoInvalidAuth,
     async_create_api_client,
 )
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import API_GROUPS, CONF_API_GROUPS, DEFAULT_SCAN_INTERVAL, DOMAIN
 from .coordinator import SynoSystemCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -31,6 +31,9 @@ class SynoRuntimeData:
 
     client: SynoApiClient
     system_coordinator: SynoSystemCoordinator
+    # API groups the user turned on (keys of const.API_GROUPS). Platforms only
+    # create entities and coordinators only poll for groups in this set.
+    api_groups: frozenset[str]
 
 
 type SynoExtendedConfigEntry = ConfigEntry[SynoRuntimeData]
@@ -66,7 +69,10 @@ async def async_setup_entry(
         raise
 
     entry.runtime_data = SynoRuntimeData(
-        client=client, system_coordinator=system_coordinator
+        client=client,
+        system_coordinator=system_coordinator,
+        # Groups this version no longer knows are ignored.
+        api_groups=frozenset(entry.data.get(CONF_API_GROUPS, ())) & set(API_GROUPS),
     )
 
     # No update listener: the options flow (OptionsFlowWithReload) and the

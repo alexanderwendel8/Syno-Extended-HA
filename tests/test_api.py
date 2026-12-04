@@ -403,6 +403,27 @@ async def test_system_info_optional_fields() -> None:
     assert await client.async_get_system_info() == SynoSystemInfo(SERIAL, "DS920+")
 
 
+async def test_available_apis() -> None:
+    """Only APIs in the response of SYNO.API.Info are available."""
+    response = {
+        "success": True,
+        "data": {"SYNO.DownloadStation.Info": {"path": "DownloadStation/info.cgi"}},
+    }
+    client = make_client(response, {"success": True, "data": None})
+    wanted = ["SYNO.Virtualization.API.Guest", "SYNO.DownloadStation.Info"]
+    assert await client.async_get_available_apis(wanted) == {
+        "SYNO.DownloadStation.Info"
+    }
+    assert calls(client)[0][1] == {
+        "api": "SYNO.API.Info",
+        "version": 1,
+        "method": "query",
+        "query": "SYNO.DownloadStation.Info,SYNO.Virtualization.API.Guest",
+    }
+    with pytest.raises(SynoResponseError):
+        await client.async_get_available_apis(wanted)
+
+
 async def test_logout() -> None:
     """Logout closes the session; without session nothing is sent."""
     client = make_client(API_INFO, LOGIN, {"success": True})

@@ -26,7 +26,7 @@ session ID and codes do not show up in URLs and logs.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 import json
 import logging
@@ -262,6 +262,26 @@ class SynoApiClient:
                 path, version, _field(info, "requestFormat", str) == "JSON"
             )
         self._apis = apis
+
+    async def async_get_available_apis(self, apis: Iterable[str]) -> set[str]:
+        """Return which of the given APIs the NAS offers.
+
+        ``SYNO.API.Info``, method ``query``. APIs of packages that are not
+        installed are missing in the response. Needs no session.
+        """
+        apis = set(apis)
+        data = await self._async_request(
+            API_INFO_PATH,
+            {
+                "api": API_INFO,
+                "version": API_INFO_VERSION,
+                "method": "query",
+                "query": ",".join(sorted(apis)),
+            },
+        )
+        if not isinstance(data, Mapping):
+            raise SynoResponseError(f"{API_INFO}: unexpected response")
+        return {api for api in apis if isinstance(data.get(api), Mapping)}
 
     async def async_login(self, otp_code: str | None = None) -> None:
         """Open a session (step 2).

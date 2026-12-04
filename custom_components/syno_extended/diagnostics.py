@@ -35,6 +35,7 @@ async def async_get_config_entry_diagnostics(
     info = coordinator.data
     return {
         "entry": async_redact_data(entry.as_dict(), TO_REDACT),
+        "api_groups": sorted(entry.runtime_data.api_groups),
         "system_coordinator": {
             "last_update_success": coordinator.last_update_success,
             "model": info.model,

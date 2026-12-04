@@ -45,6 +45,13 @@
         "data": {
           "otp_code": "Bestätigungscode"
         }
+      },
+      "api_groups": {
+        "title": "API-Gruppen",
+        "description": "Die Verbindung steht. Wähle aus, welche der API-Gruppen, die dein NAS anbietet, Home Assistant nutzen soll. Gruppen von Paketen, die nicht installiert sind, werden nicht aufgeführt. Allgemeine Systeminformationen werden immer gelesen.",
+        "data": {
+          "api_groups": "API-Gruppen"
+        }
       }
     },
     "error": {
@@ -86,6 +93,14 @@
       },
       "dsm_version": {
         "name": "DSM-Version"
+      }
+    }
+  },
+  "selector": {
+    "api_groups": {
+      "options": {
+        "download_station": "Download Station",
+        "virtual_machine_manager": "Virtual Machine Manager"
       }
     }
   }

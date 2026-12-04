@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from custom_components.syno_extended.const import API_GROUPS
 from custom_components.syno_extended.sensor import SYSTEM_SENSORS
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "syno_extended"
@@ -47,6 +48,13 @@ def test_translations_have_the_same_keys() -> None:
     )
     assert strings == english
     assert keys(strings) == keys(german)
+
+
+def test_api_groups_are_translated() -> None:
+    """Every API group has a name in the selection dialog."""
+    for language in LANGUAGES:
+        strings = json.loads((COMPONENT / language).read_text(encoding="utf-8"))
+        assert set(strings["selector"]["api_groups"]["options"]) == set(API_GROUPS)
 
 
 def test_brand_images() -> None:

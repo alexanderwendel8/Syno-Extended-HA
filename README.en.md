@@ -59,6 +59,19 @@ verification code once. DSM then remembers Home Assistant as a trusted device
 ("Home Assistant"), so later logins need no code. If the device is removed in
 DSM, Home Assistant asks for password and code again.
 
+After a successful login the step **API groups** follows: there you select which
+groups of the DSM Web API Home Assistant should use. Only groups whose package is
+installed on the NAS are offered; if there are none, the step is skipped. The same dialog
+appears with *Reconfigure*, pre-filled with the previous choice.
+
+| API group | Package | State |
+|---|---|---|
+| Download Station | Download Station | selectable, no entities yet |
+| Virtual Machine Manager | Virtual Machine Manager | selectable, no entities yet |
+
+The general system information (model, serial number, DSM version, temperature)
+is always read and is not a group.
+
 One entry is created per NAS; the serial number prevents the same NAS from
 being set up twice. Host, port, credentials and SSL verification can be changed
 later with *⋮ → Reconfigure*. If the password becomes invalid, Home Assistant

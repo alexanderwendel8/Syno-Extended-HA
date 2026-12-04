@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from ipaddress import ip_address
 import logging
 import re
@@ -31,6 +32,9 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -45,7 +49,14 @@ from .api import (
     SynoSystemInfo,
     async_create_api_client,
 )
-from .const import DEFAULT_PORT, DEFAULT_SCAN_INTERVAL, DEFAULT_VERIFY_SSL, DOMAIN
+from .const import (
+    API_GROUPS,
+    CONF_API_GROUPS,
+    DEFAULT_PORT,
+    DEFAULT_SCAN_INTERVAL,
+    DEFAULT_VERIFY_SSL,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -150,30 +161,46 @@ def _normalize_host(user_input: dict[str, Any]) -> dict[str, str]:
     return {}
 
 
+@dataclass(frozen=True, slots=True)
+class _Connection:
+    """Result of a successful validation."""
+
+    info: SynoSystemInfo
+    # Set after a login with a 2-factor code; stored with the connection data.
+    device_id: str | None
+    # API groups the NAS offers, in the order of API_GROUPS.
+    available_groups: list[str]
+
+
 async def _async_validate(
     hass: HomeAssistant, data: Mapping[str, Any], otp_code: str | None = None
-) -> tuple[SynoSystemInfo | None, str | None, str | None]:
+) -> _Connection | str:
     """Log in with the connection data.
 
-    Returns (system info, device ID, error). The device ID is set after a
-    login with a 2-factor code and must be stored with the connection data.
-    The error is a translation key; ``otp_required`` asks for the code.
+    Returns the connection, or an error as translation key; ``otp_required``
+    asks for the 2-factor code.
     """
     client = async_create_api_client(hass, data)
     try:
         await client.async_login(otp_code)
-        return await client.async_get_system_info(), client.device_id, None
+        info = await client.async_get_system_info()
+        available = await client.async_get_available_apis(API_GROUPS.values())
+        return _Connection(
+            info,
+            client.device_id,
+            [group for group, api in API_GROUPS.items() if api in available],
+        )
     except SynoOtpRequired:
-        return None, None, "otp_required"
+        return "otp_required"
     except SynoInvalidAuth as err:
-        return None, None, err.reason
+        return err.reason
     except SynoApiError as err:
         # Unreachable host, or no DSM Web API at this address.
         _LOGGER.debug("Validation failed: %s", err)
-        return None, None, "cannot_connect"
+        return "cannot_connect"
     except Exception:
         _LOGGER.exception("Unexpected exception while validating the connection")
-        return None, None, "unknown"
+        return "unknown"
     finally:
         # The session was only needed for the validation.
         try:
@@ -188,6 +215,8 @@ class SynoExtendedConfigFlow(ConfigFlow, domain=DOMAIN):
     One config entry is created per NAS; the serial number is the unique ID.
     If DSM asks for a 2-factor code, the step ``otp`` follows the form with
     the connection details; the device ID DSM returns is stored in the entry.
+    After a successful connection, setup and reconfiguration ask which of the
+    API groups the NAS offers are to be used (step ``api_groups``).
     """
 
     VERSION = 1
@@ -201,32 +230,81 @@ class SynoExtendedConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         """Initialize the flow."""
-        # Connection data waiting for the 2-factor code.
+        # Connection data waiting for the 2-factor code or the API groups.
         self._pending: dict[str, Any] = {}
+        self._connection: _Connection | None = None
 
     async def _async_connect(
         self, data: dict[str, Any], otp_code: str | None = None
     ) -> ConfigFlowResult | str:
-        """Validate the data and finish the flow, or return an error key.
+        """Validate the data and continue the flow, or return an error key.
 
         ``data`` is the complete connection data of the (new) entry.
         """
-        info, device_id, error = await _async_validate(self.hass, data, otp_code)
-        if info is None:
-            return error or "unknown"
-        if device_id:
-            data = {**data, CONF_DEVICE_ID: device_id}
-        await self.async_set_unique_id(info.serial)
+        connection = await _async_validate(self.hass, data, otp_code)
+        if isinstance(connection, str):
+            return connection
+        if connection.device_id:
+            data = {**data, CONF_DEVICE_ID: connection.device_id}
+        await self.async_set_unique_id(connection.info.serial)
         if self.source == SOURCE_USER:
             self._abort_if_unique_id_configured()
-            return self.async_create_entry(title=info.model, data=data)
-        entry = (
-            self._get_reauth_entry()
-            if self.source == SOURCE_REAUTH
-            else self._get_reconfigure_entry()
+        else:
+            self._abort_if_unique_id_mismatch(reason="wrong_device")
+        if self.source == SOURCE_REAUTH:
+            # Only the credentials change; the API groups are kept.
+            return self.async_update_reload_and_abort(
+                self._get_reauth_entry(), data=data
+            )
+        self._pending, self._connection = data, connection
+        if not connection.available_groups:
+            # Nothing to choose from.
+            return self._async_finish([])
+        return await self.async_step_api_groups()
+
+    @callback
+    def _async_finish(self, groups: list[str]) -> ConfigFlowResult:
+        """Create or update the entry with the chosen API groups."""
+        assert self._connection is not None
+        data = {**self._pending, CONF_API_GROUPS: groups}
+        if self.source == SOURCE_USER:
+            return self.async_create_entry(title=self._connection.info.model, data=data)
+        return self.async_update_reload_and_abort(
+            self._get_reconfigure_entry(), data=data
         )
-        self._abort_if_unique_id_mismatch(reason="wrong_device")
-        return self.async_update_reload_and_abort(entry, data=data)
+
+    async def async_step_api_groups(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Let the user turn the API groups the NAS offers on or off."""
+        assert self._connection is not None
+        available = self._connection.available_groups
+
+        if user_input is not None:
+            chosen = user_input.get(CONF_API_GROUPS, [])
+            return self._async_finish([g for g in available if g in chosen])
+
+        if self.source == SOURCE_USER:
+            # Everything the NAS offers is preselected.
+            selected = available
+        else:
+            previous = self._get_reconfigure_entry().data.get(CONF_API_GROUPS, [])
+            selected = [group for group in available if group in previous]
+        return self.async_show_form(
+            step_id="api_groups",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(CONF_API_GROUPS, default=selected): SelectSelector(
+                        SelectSelectorConfig(
+                            options=available,
+                            multiple=True,
+                            mode=SelectSelectorMode.LIST,
+                            translation_key=CONF_API_GROUPS,
+                        )
+                    )
+                }
+            ),
+        )
 
     async def _async_submit(
         self, data: dict[str, Any], errors: dict[str, str]

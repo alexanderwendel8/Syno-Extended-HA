@@ -34,6 +34,10 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
 - Einrichtung über die Oberfläche (Host, Port, Benutzername, Passwort, SSL-Prüfung), dazu
   *Neu konfigurieren*, erneute Authentifizierung bei ungültigem Passwort und die Option
   *Abrufintervall*.
+- Neuer Schritt **API-Gruppen** nach erfolgreicher Anmeldung, bei der Ersteinrichtung und
+  bei *Neu konfigurieren*: Die Gruppen **Download Station** und **Virtual Machine Manager**
+  lassen sich an- oder abwählen. Angeboten werden nur Gruppen, deren Paket auf dem NAS
+  installiert ist. Entitäten für diese Gruppen gibt es noch nicht.
 
 ### Entwicklung
 

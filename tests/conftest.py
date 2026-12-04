@@ -61,5 +61,14 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
             "async_get_system_info",
             AsyncMock(return_value=SYSTEM_INFO),
         ) as system_info,
+        # A NAS without optional packages: no API group to choose from.
+        patch.object(
+            SynoApiClient, "async_get_available_apis", AsyncMock(return_value=set())
+        ) as available_apis,
     ):
-        yield {"login": login, "logout": logout, "system_info": system_info}
+        yield {
+            "login": login,
+            "logout": logout,
+            "system_info": system_info,
+            "available_apis": available_apis,
+        }

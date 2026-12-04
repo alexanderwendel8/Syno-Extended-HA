@@ -60,6 +60,19 @@ vertrauenswürdiges Gerät („Home Assistant“), sodass spätere Anmeldungen k
 Code brauchen. Entfernt man das Gerät in DSM, fragt Home Assistant erneut nach
 Passwort und Code.
 
+Nach erfolgreicher Anmeldung folgt der Schritt **API-Gruppen**: Dort wählt man, welche
+Gruppen der DSM Web API Home Assistant nutzen soll. Angeboten werden nur Gruppen, deren
+Paket auf dem NAS installiert ist; gibt es keine, entfällt der Schritt. Derselbe Dialog
+erscheint bei *Neu konfigurieren*, vorbelegt mit der bisherigen Auswahl.
+
+| API-Gruppe | Paket | Stand |
+|---|---|---|
+| Download Station | Download Station | wählbar, noch keine Entitäten |
+| Virtual Machine Manager | Virtual Machine Manager | wählbar, noch keine Entitäten |
+
+Die allgemeinen Systeminformationen (Modell, Seriennummer, DSM-Version, Temperatur)
+werden immer gelesen und sind keine Gruppe.
+
 Je NAS entsteht ein Eintrag; die Seriennummer verhindert, dass dasselbe NAS
 doppelt eingerichtet wird. Host, Port, Zugangsdaten und SSL-Prüfung lassen sich
 später über *⋮ → Neu konfigurieren* ändern. Wird das Passwort ungültig, fragt

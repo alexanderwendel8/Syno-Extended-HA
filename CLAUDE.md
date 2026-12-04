@@ -25,6 +25,14 @@
 - Passwort, Benutzername, Host, Sitzungs-ID, SynoToken, Geräte-ID und Seriennummer nie loggen; in Diagnosedaten
   schwärzen. Fehlermeldungen nennen Felder und Fehlercodes, keine Werte.
 - Ein Config Entry je NAS; die Seriennummer ist die Unique ID.
+- **API-Gruppen:** Funktionen jenseits der Systeminformationen gehören zu einer Gruppe aus
+  `const.API_GROUPS` (bisher Download Station, Virtual Machine Manager). Der Schritt
+  `api_groups` im Config Flow (Ersteinrichtung und Neu konfigurieren) bietet nur Gruppen an,
+  deren Erkennungs-API das NAS laut `SYNO.API.Info` hat; die Auswahl steht in
+  `entry.data["api_groups"]` und zur Laufzeit in `entry.runtime_data.api_groups`.
+  Koordinatoren und Plattformen einer Gruppe nur anlegen, wenn sie dort enthalten ist.
+  Neue Gruppe: Schlüssel und Erkennungs-API in `const.py`, Name unter `selector.api_groups`
+  in `strings.json` und beiden Übersetzungen, Tabelle im README (beide Sprachen).
 - Tests: `pytest` (siehe `requirements_test.txt`). Die CI (`.github/workflows/tests.yml`)
   testet die Mindestversion aus `hacs.json` (2025.8.0), 2026.2.3 (letzte Version für
   Python 3.13) und die aktuelle Version; die Mindestversion in `hacs.json`, README und
