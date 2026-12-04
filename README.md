@@ -8,9 +8,8 @@ Custom Integration für Home Assistant, die ein Synology NAS über die
 **DSM Web API** anbindet. Einrichtung und Konfiguration erfolgen vollständig
 über die Oberfläche von Home Assistant.
 
-> **Status:** Grundgerüst, noch kein Release. Die Integration ist bisher **nur mit
-> automatischen Tests geprüft, nicht an einem echten Synology NAS**
-> (siehe [Getestete Geräte](#getestete-geräte)).
+> **Status:** Vorabversion, noch kein Release. Die Integration ist bisher **an einem
+> einzigen Synology NAS getestet** (siehe [Getestete Geräte](#getestete-geräte)).
 
 **Was die Integration bisher bietet:**
 - Das **NAS als Gerät** mit Modell, Seriennummer und DSM-Version
@@ -21,12 +20,17 @@ Custom Integration für Home Assistant, die ein Synology NAS über die
 
 ## Getestete Geräte
 
-Bisher an keinem echten NAS getestet. Die automatischen Tests laufen mit:
+Getestet mit einer Vorabversion an einem Gerät:
 
 | Umgebung | Version |
 |---|---|
-| Home Assistant | 2026.10.4 (nur automatische Tests) |
-| Syno Extended | 0.0.0 (Grundgerüst) |
+| Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
+| Syno Extended | 0.0.1b3 (Vorabversion) |
+| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine |
+
+Geprüft sind Einrichtung, Systemsensoren, die Entitäten für Virtual Machine Manager,
+Einschalten und *Ausschalten erzwingen*. Nicht geprüft sind 2-Faktor-Authentifizierung,
+die Auswahl *Autostart* und Download Station (noch ohne Entitäten).
 
 ## Voraussetzungen
 
@@ -92,9 +96,18 @@ Home Assistant nach dem neuen.
 ### Virtual Machine Manager
 
 Nur mit eingeschalteter API-Gruppe *Virtual Machine Manager*. Grundlage ist der offizielle
-„Virtual Machine Manager API Guide“ von Synology. **Bisher nur mit automatischen Tests
-geprüft, nicht an einem echten NAS** – den Schalter zuerst an einer unkritischen virtuellen
-Maschine ausprobieren.
+„Virtual Machine Manager API Guide“ von Synology. Den Schalter zuerst an einer
+unkritischen virtuellen Maschine ausprobieren.
+
+**Voraussetzung:** Virtual Machine Manager muss auf dem NAS nicht nur installiert, sondern
+auch eingerichtet sein (Assistent beim ersten Öffnen des Pakets in DSM, der den Cluster mit
+Host und Speicher anlegt). Ohne Einrichtung lehnt das NAS alle Abfragen mit Fehlercode 402
+ab; die Integration schreibt das als Warnung ins Protokoll und legt keine Entitäten an.
+Nach der Einrichtung erscheinen sie beim nächsten Abruf von selbst.
+
+Das Ausschalten über den Schalter ist ein geordnetes Herunterfahren und wirkt nur, wenn das
+Gastsystem darauf reagiert (z. B. mit installiertem Synology Guest Tool). Im Test lief die
+Maschine danach weiter; *Ausschalten erzwingen* schaltet sie in jedem Fall aus.
 
 Jede virtuelle Maschine ist ein eigenes Gerät unterhalb des NAS:
 

@@ -8,7 +8,7 @@ All notable changes to this integration. New entries first go under
 ## Unreleased
 
 Skeleton of the integration, taken over from the structure of UniFi Network Extended.
-**So far only checked with automated tests, not on a real Synology NAS.**
+**So far tested on a single Synology NAS (DS718+ with DSM 7.4.1).**
 
 ### New
 
@@ -85,6 +85,9 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 
 ### Documentation
 
+- README: first tested device (DS718+ with DSM 7.4.1) and the requirement that Virtual
+  Machine Manager must be set up on the NAS (otherwise error code 402), plus the note that
+  shutting down with the switch depends on the guest system.
 - README and changelog in German and English, development rules in `CLAUDE.md`.
 - Index of the official Synology developer documentation in `docs/synology/` (list of
   documents, `SYNO.*` APIs with document and page, source URLs) and the script

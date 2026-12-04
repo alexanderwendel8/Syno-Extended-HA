@@ -8,9 +8,8 @@ Custom integration for Home Assistant that connects a Synology NAS through the
 **DSM Web API**. Setup and configuration are done entirely in the Home
 Assistant user interface.
 
-> **Status:** skeleton, no release yet. The integration has so far **only been
-> checked with automated tests, not on a real Synology NAS**
-> (see [Tested devices](#tested-devices)).
+> **Status:** pre-release, no release yet. The integration has so far **been tested on a
+> single Synology NAS** (see [Tested devices](#tested-devices)).
 
 **What the integration offers so far:**
 - The **NAS as a device** with model, serial number and DSM version
@@ -21,12 +20,17 @@ Assistant user interface.
 
 ## Tested devices
 
-Not tested on a real NAS yet. The automated tests run with:
+Tested with a pre-release on one device:
 
 | Environment | Version |
 |---|---|
-| Home Assistant | 2026.10.4 (automated tests only) |
-| Syno Extended | 0.0.0 (skeleton) |
+| Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
+| Syno Extended | 0.0.1b3 (pre-release) |
+| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine |
+
+Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on
+and *Force power off*. Not checked are 2-factor authentication, the *Autostart* select and
+Download Station (no entities yet).
 
 ## Requirements
 
@@ -91,9 +95,18 @@ asks for the new one.
 ### Virtual Machine Manager
 
 Only with the API group *Virtual Machine Manager* turned on. It is based on Synology's
-official "Virtual Machine Manager API Guide". **So far only checked with automated
-tests, not on a real NAS** – try the switch on a non-critical virtual
+official "Virtual Machine Manager API Guide". Try the switch on a non-critical virtual
 machine first.
+
+**Requirement:** Virtual Machine Manager must not only be installed on the NAS but also be
+set up (the wizard shown when the package is first opened in DSM, which creates the cluster
+with host and storage). Without it the NAS rejects all queries with error code 402; the
+integration writes that to the log as a warning and creates no entities. After the setup
+they show up by themselves with the next update.
+
+Turning off with the switch is a graceful shutdown and only works if the guest system
+reacts to it (e.g. with the Synology Guest Tool installed). In the test the machine kept
+running afterwards; *Force power off* turns it off in any case.
 
 Every virtual machine is a device of its own below the NAS:
 
