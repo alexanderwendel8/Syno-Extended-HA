@@ -1,0 +1,158 @@
+"""Data update coordinators for Syno Extended.
+
+The DSM Web API has no push mechanism, so data is polled.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+from datetime import timedelta
+import logging
+from typing import TYPE_CHECKING
+
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .api import (
+    SynoApiClient,
+    SynoApiError,
+    SynoInvalidAuth,
+    SynoSystemInfo,
+    SynoVmGuest,
+    SynoVmHost,
+    SynoVmStorage,
+)
+from .const import DOMAIN
+
+if TYPE_CHECKING:
+    from . import SynoExtendedConfigEntry
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class SynoSystemCoordinator(DataUpdateCoordinator[SynoSystemInfo]):
+    """Polls the general information about the NAS."""
+
+    config_entry: SynoExtendedConfigEntry
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: SynoExtendedConfigEntry,
+        client: SynoApiClient,
+        interval: int,
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} {entry.title}",
+            update_interval=timedelta(seconds=interval),
+        )
+        self.client = client
+
+    async def _async_update_data(self) -> SynoSystemInfo:
+        """Fetch the system information."""
+        try:
+            return await self.client.async_get_system_info()
+        except SynoInvalidAuth as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except SynoApiError as err:
+            raise UpdateFailed(str(err)) from err
+
+
+def vm_device_identifier(serial: str, guest_id: str) -> tuple[str, str]:
+    """Return the device identifier of a virtual machine of a NAS."""
+    return (DOMAIN, f"{serial}_vm_{guest_id}")
+
+
+@dataclass(frozen=True, slots=True)
+class SynoVmmData:
+    """Virtual machines, hosts and storages of Virtual Machine Manager, by ID."""
+
+    guests: dict[str, SynoVmGuest]
+    hosts: dict[str, SynoVmHost]
+    storages: dict[str, SynoVmStorage]
+
+
+class SynoVmmCoordinator(DataUpdateCoordinator[SynoVmmData]):
+    """Polls Virtual Machine Manager (API group ``virtual_machine_manager``)."""
+
+    config_entry: SynoExtendedConfigEntry
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: SynoExtendedConfigEntry,
+        client: SynoApiClient,
+        serial: str,
+        nas_device_id: str,
+        interval: int,
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} {entry.title} Virtual Machine Manager",
+            update_interval=timedelta(seconds=interval),
+        )
+        self.client = client
+        self.serial = serial
+        # Registry ID of the NAS device, parent of the virtual machines.
+        self.nas_device_id = nas_device_id
+
+    async def _async_update_data(self) -> SynoVmmData:
+        """Fetch virtual machines, hosts and storages in parallel."""
+        try:
+            guests, hosts, storages = await asyncio.gather(
+                self.client.async_get_vmm_guests(),
+                self.client.async_get_vmm_hosts(),
+                self.client.async_get_vmm_storages(),
+            )
+        except SynoInvalidAuth as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except SynoApiError as err:
+            raise UpdateFailed(str(err)) from err
+        data = SynoVmmData(
+            guests={guest.id: guest for guest in guests},
+            hosts={host.id: host for host in hosts},
+            storages={storage.id: storage for storage in storages},
+        )
+        self._async_sync_vm_devices(data.guests)
+        return data
+
+    def _async_sync_vm_devices(self, guests: dict[str, SynoVmGuest]) -> None:
+        """Remove devices of deleted virtual machines, rename renamed ones.
+
+        Compares against the device registry, so machines deleted while Home
+        Assistant was not running are found as well. Removing a device also
+        removes its entities. A name set by the user (``name_by_user``) is kept.
+        """
+        registry = dr.async_get(self.hass)
+        current = {
+            vm_device_identifier(self.serial, guest.id): guest
+            for guest in guests.values()
+        }
+        prefix = vm_device_identifier(self.serial, "")[1]
+        for device in dr.async_entries_for_config_entry(
+            registry, self.config_entry.entry_id
+        ):
+            identifier = next(
+                (
+                    identifier
+                    for identifier in device.identifiers
+                    if identifier[0] == DOMAIN and identifier[1].startswith(prefix)
+                ),
+                None,
+            )
+            if identifier is None:
+                continue  # The NAS itself.
+            if (guest := current.get(identifier)) is None:
+                registry.async_remove_device(device.id)
+            elif device.name != guest.name:
+                registry.async_update_device(device.id, name=guest.name)

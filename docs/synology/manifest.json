@@ -1,0 +1,165 @@
+[
+  {
+    "id": "dsm-login-web-api",
+    "title": "DSM Login Web API Guide",
+    "area": "DSM",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Os/DSM/All/enu/DSM_Login_Web_API_Guide_enu.pdf",
+    "pdf": "pdf/dsm-login-web-api.pdf",
+    "text": "text/dsm-login-web-api.md",
+    "pages": 21,
+    "pdf_created": "Wed Apr 19 08:55:26 2023 UTC",
+    "sha256": "ada00bdbc5c84f76331d6925d51a1bf3dcd07635132385abd8624926ae5c9a2a"
+  },
+  {
+    "id": "dsm-developer-guide-7",
+    "title": "DSM Developer Guide 7 (Paketentwicklung)",
+    "area": "DSM",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Os/DSM/All/enu/DSM_Developer_Guide_7_enu.pdf",
+    "pdf": "pdf/dsm-developer-guide-7.pdf",
+    "text": "text/dsm-developer-guide-7.md",
+    "pages": 223,
+    "pdf_created": "Thu Jun 20 02:08:17 2024 UTC",
+    "sha256": "26f2f2217e8e6c057143def50e52d098766f0038661006be743fcd5c62e7558f"
+  },
+  {
+    "id": "dsm-cli-guide",
+    "title": "DiskStation Administration CLI Guide",
+    "area": "DSM",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Firmware/DSM/All/enu/Synology_DiskStation_Administration_CLI_Guide.pdf",
+    "pdf": "pdf/dsm-cli-guide.pdf",
+    "text": "text/dsm-cli-guide.md",
+    "pages": 22,
+    "pdf_created": "Thu Mar 18 09:15:51 2021 UTC",
+    "sha256": "4419696984805e5e5bac61793ca49de52ddbf402de8e5cb4947e5084298f9e7a"
+  },
+  {
+    "id": "dsm-snmp-mib-guide",
+    "title": "DiskStation SNMP MIB Guide",
+    "area": "DSM",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Firmware/DSM/All/enu/Synology_DiskStation_MIB_Guide.pdf",
+    "pdf": "pdf/dsm-snmp-mib-guide.pdf",
+    "text": "text/dsm-snmp-mib-guide.md",
+    "pages": 68,
+    "pdf_created": "Mon Aug  3 08:54:19 2026 UTC",
+    "sha256": "6a48f26b2f59f2dd7a7c12299f8cbec52d1006f16fff8f2e1c5fc16141bf4404"
+  },
+  {
+    "id": "file-station-api",
+    "title": "File Station API Guide",
+    "area": "Paket",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Package/FileStation/All/enu/Synology_File_Station_API_Guide.pdf",
+    "pdf": "pdf/file-station-api.pdf",
+    "text": "text/file-station-api.md",
+    "pages": 112,
+    "pdf_created": "Tue Mar 23 03:38:23 2021 UTC",
+    "sha256": "f5dd1a120bcc1ed066d4d627cfc1130d8c872d7dedf609a44e777dd5d258c44c"
+  },
+  {
+    "id": "download-station-web-api",
+    "title": "Download Station Web API",
+    "area": "Paket",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Package/DownloadStation/All/enu/Synology_Download_Station_Web_API.pdf",
+    "pdf": "pdf/download-station-web-api.pdf",
+    "text": "text/download-station-web-api.md",
+    "pages": 44,
+    "pdf_created": "Wed May 28 06:04:35 2014 UTC",
+    "sha256": "c44001b8ab0040e82559a3810403f1375fc90515b71c2b662bdba5ccc16d72c5"
+  },
+  {
+    "id": "download-station-search-module",
+    "title": "Download Station Search Module Guide (DLM)",
+    "area": "Paket",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Package/DownloadStation/All/enu/DLM_Guide.pdf",
+    "pdf": "pdf/download-station-search-module.pdf",
+    "text": "text/download-station-search-module.md",
+    "pages": 11,
+    "pdf_created": "Mon Mar 14 11:10:46 2011 UTC",
+    "sha256": "2f70a1a2d8a6a87888300fcee5cf3fa68d28c109cddf9150e1c8838545d5bfde"
+  },
+  {
+    "id": "download-station-file-hosting-module",
+    "title": "Download Station File Hosting Module Guide",
+    "area": "Paket",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Package/DownloadStation/All/enu/Developer_Guide_to_File_Hosting_Module.pdf",
+    "pdf": "pdf/download-station-file-hosting-module.pdf",
+    "text": "text/download-station-file-hosting-module.md",
+    "pages": 18,
+    "pdf_created": "Thu May 24 09:07:07 2012 UTC",
+    "sha256": "6577310e03ca667aa48372fe27c93c0e04254bf3965b91f8db72b9a5a110bad8"
+  },
+  {
+    "id": "surveillance-station-web-api",
+    "title": "Surveillance Station Web API",
+    "area": "Paket",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Package/SurveillanceStation/All/enu/Surveillance_Station_Web_API.pdf",
+    "pdf": "pdf/surveillance-station-web-api.pdf",
+    "text": "text/surveillance-station-web-api.md",
+    "pages": 563,
+    "pdf_created": "Thu Dec 30 08:54:41 2021 UTC",
+    "sha256": "214ed509662a98e429a452ee9c08aee6a14d36b6e39a1a1ab8ea9e92cc397d8c"
+  },
+  {
+    "id": "virtual-machine-manager-api",
+    "title": "Virtual Machine Manager API Guide",
+    "area": "Paket",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Package/Virtualization/All/enu/Synology_Virtual_Machine_Manager_API_Guide.pdf",
+    "pdf": "pdf/virtual-machine-manager-api.pdf",
+    "text": "text/virtual-machine-manager-api.md",
+    "pages": 28,
+    "pdf_created": "Thu Jan 24 10:39:10 2019 UTC",
+    "sha256": "3404888b38ae94f36845f4d3a32c2a66de8bcc431c0bd3800fc37058bde6a985"
+  },
+  {
+    "id": "calendar-api",
+    "title": "Synology Calendar API Guide",
+    "area": "Paket",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Package/Calendar/All/enu/Calendar_API_Guide_enu.pdf",
+    "pdf": "pdf/calendar-api.pdf",
+    "text": "text/calendar-api.md",
+    "pages": 78,
+    "pdf_created": "Wed Jul  3 06:19:36 2024 UTC",
+    "sha256": "0099d86c08fa6201d0990c5e60dd5979124543d415a89c1713bba6acda7b2989"
+  },
+  {
+    "id": "sso-server-api",
+    "title": "SSO Server API Guide",
+    "area": "Paket",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Package/SSOServer/All/enu/Synology_SSO_API_Guide.pdf",
+    "pdf": "pdf/sso-server-api.pdf",
+    "text": "text/sso-server-api.md",
+    "pages": 13,
+    "pdf_created": "Mon Jun  5 02:05:08 2023 UTC",
+    "sha256": "354576000fc50b24d59366c1c950cf88ce3573f4876e4b42cb3b2ed4a1c7d8a8"
+  },
+  {
+    "id": "video-station-api",
+    "title": "Video Station API (Plugin-Guide)",
+    "area": "Paket",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Package/VideoStation/All/enu/Synology_Video_Station_API_enu.pdf",
+    "pdf": "pdf/video-station-api.pdf",
+    "text": "text/video-station-api.md",
+    "pages": 18,
+    "pdf_created": "Mon Jun 28 09:42:34 2021 UTC",
+    "sha256": "16818538c58eb8c1fb461a136366b1ea65c77e20f601085fb1bab4a9ff9c4019"
+  },
+  {
+    "id": "audio-station-lyrics-module",
+    "title": "Audio Station Lyrics Module Guide",
+    "area": "Paket",
+    "url": "https://global.download.synology.com/download/Document/Software/DeveloperGuide/Package/AudioStation/All/enu/AS_Guide.pdf",
+    "pdf": "pdf/audio-station-lyrics-module.pdf",
+    "text": "text/audio-station-lyrics-module.md",
+    "pages": 12,
+    "pdf_created": "Thu Jan 10 04:01:09 2013 UTC",
+    "sha256": "aaf184121d9f3e69c1e9a75827f27e6c461d057baf72815816021495d8aecc8e"
+  },
+  {
+    "id": "package-developer-guide-web",
+    "title": "Package Developer Guide (online)",
+    "area": "DSM",
+    "url": "https://help.synology.com/developer-guide/",
+    "dir": "developer-guide/",
+    "pages": 81,
+    "html_title": "Package Developer Guide · GitBook"
+  }
+]

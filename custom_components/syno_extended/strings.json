@@ -1,0 +1,244 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Synology NAS",
+        "description": "Enter the connection details of your Synology NAS. The DSM Web API is used over HTTPS.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "username": "Username",
+          "password": "Password",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "host": "Hostname, IPv4 or IPv6 address of the NAS, without https:// (e.g. 192.168.1.10, nas.local or fd00::1).",
+          "port": "Usually 5001 (HTTPS port of DSM).",
+          "username": "DSM account; a dedicated account for Home Assistant is recommended. With 2-factor authentication the code is asked for in the next step.",
+          "verify_ssl": "Disable only if the NAS uses a self-signed certificate."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Synology NAS",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "username": "Username",
+          "password": "Password",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "host": "Hostname, IPv4 or IPv6 address of the NAS, without https:// (e.g. 192.168.1.10, nas.local or fd00::1).",
+          "port": "Usually 5001 (HTTPS port of DSM)."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate Synology NAS",
+        "description": "The password of {username} for {host} is no longer valid. Please enter the current one.",
+        "data": {
+          "password": "Password"
+        }
+      },
+      "otp": {
+        "title": "2-factor authentication",
+        "description": "The account {username} uses 2-factor authentication. Enter the current code once. DSM then remembers Home Assistant as a trusted device, so no code is needed afterwards.",
+        "data": {
+          "otp_code": "Verification code"
+        }
+      },
+      "api_groups": {
+        "title": "API groups",
+        "description": "The connection works. Select which of the API groups your NAS offers Home Assistant should use. Groups of packages that are not installed are not listed. General system information is always read.",
+        "data": {
+          "api_groups": "API groups"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "invalid_auth": "Invalid username or password",
+      "account_disabled": "The account is disabled",
+      "permission_denied": "The account is not allowed to log in or lacks the permission",
+      "invalid_otp": "The verification code was not accepted",
+      "two_factor_enforced": "DSM enforces 2-factor authentication for this account. Set it up in DSM first, then try again.",
+      "ip_blocked": "DSM has blocked the IP address of Home Assistant after too many failed logins. Remove the block in DSM or wait until it expires.",
+      "password_expired": "The password has expired or must be changed. Change it in DSM first.",
+      "unknown": "Unexpected error",
+      "invalid_host": "Invalid host. Enter a hostname, IPv4 or IPv6 address without https:// or a path. A port can be entered in the port field or appended, e.g. nas.local:5001 or [fd00::1]:5001."
+    },
+    "abort": {
+      "already_configured": "This NAS is already configured",
+      "reauth_successful": "Re-authentication was successful",
+      "reconfigure_successful": "Re-configuration was successful",
+      "wrong_device": "The connection details belong to a different NAS. Add a new entry for another NAS."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "scan_interval": "Update interval"
+        },
+        "data_description": {
+          "scan_interval": "In seconds, at least 30."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "memory": {
+        "name": "Installed memory"
+      },
+      "dsm_version": {
+        "name": "DSM version"
+      },
+      "vm_status": {
+        "name": "Status",
+        "state": {
+          "running": "Running",
+          "shutdown": "Powered off",
+          "inaccessible": "Inaccessible",
+          "booting": "Booting",
+          "shutting_down": "Shutting down",
+          "moving": "Migrating",
+          "stor_migrating": "Migrating storage",
+          "creating": "Creating",
+          "importing": "Importing",
+          "preparing": "Preparing",
+          "ha_standby": "HA standby",
+          "unknown": "Unknown",
+          "crashed": "Crashed",
+          "undefined": "Undefined"
+        }
+      },
+      "vm_vcpus": {
+        "name": "Virtual CPUs"
+      },
+      "vm_memory": {
+        "name": "Memory"
+      },
+      "vmm_host_status": {
+        "name": "VMM host {name} status",
+        "state": {
+          "running": "Running",
+          "inaccessible": "Inaccessible",
+          "network_warn": "Network warning",
+          "control_unavail": "Control unavailable"
+        }
+      },
+      "vmm_host_free_memory": {
+        "name": "VMM host {name} free memory"
+      },
+      "vmm_host_free_cpu_threads": {
+        "name": "VMM host {name} free CPU threads"
+      },
+      "vmm_storage_status": {
+        "name": "VMM storage {name} status",
+        "state": {
+          "online": "Online",
+          "missing": "Missing",
+          "unavailable": "Unavailable",
+          "degraded": "Degraded",
+          "crashed": "Crashed",
+          "full": "Full",
+          "provision_warning": "Provisioning warning"
+        }
+      },
+      "vmm_storage_used": {
+        "name": "VMM storage {name} used"
+      },
+      "vmm_storage_size": {
+        "name": "VMM storage {name} size"
+      },
+      "vm_disk_size": {
+        "name": "Disk size"
+      },
+      "vm_storage": {
+        "name": "Storage"
+      },
+      "vm_mac_address": {
+        "name": "MAC address"
+      },
+      "vm_network": {
+        "name": "Network"
+      },
+      "vm_description": {
+        "name": "Description"
+      },
+      "vmm_host_memory_usage": {
+        "name": "VMM host {name} memory usage"
+      },
+      "vmm_host_cpu_threads_usage": {
+        "name": "VMM host {name} CPU threads usage"
+      },
+      "vmm_host_total_memory": {
+        "name": "VMM host {name} total memory"
+      },
+      "vmm_host_total_cpu_threads": {
+        "name": "VMM host {name} total CPU threads"
+      },
+      "vmm_storage_usage": {
+        "name": "VMM storage {name} usage"
+      },
+      "vmm_storage_host": {
+        "name": "VMM storage {name} host"
+      },
+      "vmm_storage_volume": {
+        "name": "VMM storage {name} volume"
+      }
+    },
+    "switch": {
+      "vm_power": {
+        "name": "Power"
+      }
+    },
+    "button": {
+      "vm_force_power_off": {
+        "name": "Force power off"
+      }
+    },
+    "select": {
+      "vm_autostart": {
+        "name": "Autostart",
+        "state": {
+          "off": "Off",
+          "last_state": "Last state",
+          "on": "On"
+        }
+      }
+    }
+  },
+  "selector": {
+    "api_groups": {
+      "options": {
+        "download_station": "Download Station",
+        "virtual_machine_manager": "Virtual Machine Manager"
+      }
+    }
+  },
+  "exceptions": {
+    "vmm_cluster_unavailable": {
+      "message": "Virtual Machine Manager is not ready or the host of {name} is offline (error code {code})."
+    },
+    "vmm_insufficient_cpu": {
+      "message": "{name} cannot be powered on: not enough CPU threads on the host (error code {code})."
+    },
+    "vmm_insufficient_memory": {
+      "message": "{name} cannot be powered on: not enough memory on the host (error code {code})."
+    },
+    "vmm_already_on": {
+      "message": "{name} is already powered on (error code {code})."
+    },
+    "vmm_already_off": {
+      "message": "{name} is already powered off (error code {code})."
+    },
+    "vmm_unknown": {
+      "message": "Virtual Machine Manager rejected the action for {name} (error code {code})."
+    },
+    "vmm_request_failed": {
+      "message": "The action for {name} could not be sent to the NAS."
+    }
+  }
+}

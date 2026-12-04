@@ -1,0 +1,14 @@
+{
+  "domain": "syno_extended",
+  "name": "Syno Extended",
+  "categories": ["computers_network.nas_servers"],
+  "codeowners": ["@alexanderwendel8"],
+  "config_flow": true,
+  "dependencies": ["diagnostics"],
+  "documentation": "https://github.com/alexanderwendel8/Syno-Extended-HA",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/alexanderwendel8/Syno-Extended-HA/issues",
+  "requirements": [],
+  "version": "0.0.0"
+}

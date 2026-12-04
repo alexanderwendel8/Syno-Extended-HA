@@ -1,0 +1,260 @@
+# Syno Extended for Home Assistant
+
+**Language:** [Deutsch](README.md) · English
+
+[![Tests](https://github.com/alexanderwendel8/Syno-Extended-HA/actions/workflows/tests.yml/badge.svg)](https://github.com/alexanderwendel8/Syno-Extended-HA/actions/workflows/tests.yml) [![Validate](https://github.com/alexanderwendel8/Syno-Extended-HA/actions/workflows/validate.yml/badge.svg)](https://github.com/alexanderwendel8/Syno-Extended-HA/actions/workflows/validate.yml)
+
+Custom integration for Home Assistant that connects a Synology NAS through the
+**DSM Web API**. Setup and configuration are done entirely in the Home
+Assistant user interface.
+
+> **Status:** skeleton, no release yet. The integration has so far **only been
+> checked with automated tests, not on a real Synology NAS**
+> (see [Tested devices](#tested-devices)).
+
+**What the integration offers so far:**
+- The **NAS as a device** with model, serial number and DSM version
+- The sensors **Temperature**, **Installed memory** and **DSM version**
+- **Virtual Machine Manager** (selectable): every virtual machine as a device with status,
+  a switch to power it on and off, the button *Force power off* and the select
+  *Autostart*, plus hosts and storages of the cluster with their usage
+
+## Tested devices
+
+Not tested on a real NAS yet. The automated tests run with:
+
+| Environment | Version |
+|---|---|
+| Home Assistant | 2026.10.4 (automated tests only) |
+| Syno Extended | 0.0.0 (skeleton) |
+
+## Requirements
+
+- Home Assistant 2025.8.0 or newer
+- Synology NAS with DSM 7, reachable over **HTTPS** (default port 5001).
+  HTTP is not supported, because the password is transmitted.
+- A DSM account; a dedicated account for Home Assistant is recommended. Accounts
+  with 2-factor authentication are supported.
+
+## Installation
+
+1. In the Marketplace or in HACS, add this repository as a custom repository of
+   type *Integration*: `https://github.com/alexanderwendel8/Syno-Extended-HA`
+2. Install **Syno Extended** and restart Home Assistant.
+
+Alternatively copy the folder `custom_components/syno_extended` to
+`<config>/custom_components/` by hand and restart Home Assistant.
+
+## Setup
+
+*Settings → Devices & services → Add integration → Syno Extended*
+
+| Field | Note |
+|---|---|
+| Host | Hostname, IPv4 or IPv6 address of the NAS, without `https://` |
+| Port | Default 5001 (HTTPS port of DSM) |
+| Username | DSM account |
+| Password | shown masked and never pre-filled |
+| Verify SSL certificate | only turn off for a self-signed certificate |
+
+If the account uses 2-factor authentication, a second step asks for the
+verification code once. DSM then remembers Home Assistant as a trusted device
+("Home Assistant"), so later logins need no code. If the device is removed in
+DSM, Home Assistant asks for password and code again.
+
+After a successful login the step **API groups** follows: there you select which
+groups of the DSM Web API Home Assistant should use. Only groups whose package is
+installed on the NAS are offered; if there are none, the step is skipped. The same dialog
+appears with *Reconfigure*, pre-filled with the previous choice.
+
+| API group | Package | State |
+|---|---|---|
+| Download Station | Download Station | selectable, no entities yet |
+| Virtual Machine Manager | Virtual Machine Manager | entities see [Virtual Machine Manager](#virtual-machine-manager) |
+
+The general system information (model, serial number, DSM version, temperature)
+is always read and is not a group.
+
+One entry is created per NAS; the serial number prevents the same NAS from
+being set up twice. Host, port, credentials and SSL verification can be changed
+later with *⋮ → Reconfigure*. If the password becomes invalid, Home Assistant
+asks for the new one.
+
+## Entities
+
+| Entity | Type | Note |
+|---|---|---|
+| Temperature | Sensor | System temperature in °C |
+| Installed memory | Sensor (diagnostic) | in MiB |
+| DSM version | Sensor (diagnostic) | e.g. `DSM 7.2.2-72806 Update 4` |
+
+### Virtual Machine Manager
+
+Only with the API group *Virtual Machine Manager* turned on. It is based on Synology's
+official "Virtual Machine Manager API Guide". **So far only checked with automated
+tests, not on a real NAS** – try the switch on a non-critical virtual
+machine first.
+
+Every virtual machine is a device of its own below the NAS:
+
+| Entity | Type | Note |
+|---|---|---|
+| Status | Sensor | e.g. Running, Powered off, Booting, Shutting down, Crashed |
+| Power | Switch | On: power on. Off: shut down (the guest system shuts down cleanly) |
+| Force power off | Button | powers off immediately, like pulling the plug; unsaved data is lost |
+| Virtual CPUs | Sensor (diagnostic) | count |
+| Memory | Sensor (diagnostic) | in MiB |
+| Autostart | Select (configuration) | Off, Last state or On; changes the setting in Virtual Machine Manager |
+| Disk size | Sensor (diagnostic) | all virtual disks together, shown in GiB |
+| Storage | Sensor (diagnostic) | name of the VMM storage |
+| MAC address | Sensor (diagnostic) | separated by commas for several network cards |
+| Network | Sensor (diagnostic) | network group(s) of the network cards |
+| Description | Sensor (diagnostic) | description from Virtual Machine Manager |
+
+Hosts and storages of the cluster are sensors of the NAS device; the name of the host or
+storage is part of the entity name:
+
+| Entity | Type | Note |
+|---|---|---|
+| VMM host *name* status | Sensor | Running, Inaccessible, Network warning, Control unavailable |
+| VMM host *name* free memory | Sensor | in MiB |
+| VMM host *name* free CPU threads | Sensor | count |
+| VMM host *name* memory usage | Sensor | in %, calculated from free and total |
+| VMM host *name* CPU threads usage | Sensor | in %, share of the threads taken by virtual machines |
+| VMM host *name* total memory | Sensor (diagnostic) | in MiB |
+| VMM host *name* total CPU threads | Sensor (diagnostic) | count |
+| VMM storage *name* status | Sensor | e.g. Online, Degraded, Full |
+| VMM storage *name* used | Sensor | shown in GiB |
+| VMM storage *name* size | Sensor (diagnostic) | shown in GiB |
+| VMM storage *name* usage | Sensor | in %, calculated from used and size |
+| VMM storage *name* host | Sensor (diagnostic) | host the storage resides on |
+| VMM storage *name* volume | Sensor (diagnostic) | e.g. `/volume1` |
+
+New virtual machines, hosts and storages show up by themselves with the next update.
+If a virtual machine is deleted in Virtual Machine Manager, its device disappears
+with all entities; if it is renamed, the device name changes (a name you set yourself
+is kept). If Virtual Machine Manager rejects an action, Home Assistant shows the reason
+with the error code, for example not enough memory on the host.
+
+## Icons
+
+The integration logo is in `custom_components/syno_extended/brand/` and is
+shown for the integration and its devices from Home Assistant 2026.3 on (older
+versions show a placeholder). It is an original design and not the Synology
+logo. The entity icons are defined in `icons.json`.
+
+## Updates and options
+
+The DSM Web API offers no push notifications. The integration therefore polls
+the data regularly. Adjustable under *⋮ → Options*:
+
+| Option | Default | Note |
+|---|---|---|
+| Update interval | 60 s | min. 30 s; also applies to Virtual Machine Manager (three requests per update) |
+
+The connection follows Synology's "DSM Login Web API Guide": the integration
+first asks where the required APIs live and which versions the NAS supports
+(`SYNO.API.Info`), then logs in (`SYNO.API.Auth`, version 6) and sends session
+ID and CSRF token (`SynoToken`) with every request. The session is reused; if
+it expires, the integration logs in again by itself, and it logs out when it is
+unloaded.
+
+## Storage of the credentials
+
+The data is stored – as with all core integrations – in the config entry of
+Home Assistant (`<config>/.storage/core.config_entries`), not in
+`configuration.yaml`. In addition:
+
+- The password is shown as a masked field in the UI and never pre-filled.
+- Password, username, host, serial number and device ID are redacted in diagnostics
+  and not logged.
+- Password, session ID and verification code are sent in the request body,
+  not in the URL.
+- The verification code of the 2-factor authentication is not stored, only the
+  device ID DSM issues for it. It can be revoked in DSM.
+- SSL verification is enabled by default.
+
+Protect the `.storage` directory and your backups accordingly
+(Home Assistant backups can be encrypted).
+
+## Development
+
+On every push and pull request, GitHub automatically runs:
+- **Tests:** `pytest` with Python 3.13 and 3.14 (older and current
+  Home Assistant versions) and `ruff` (lint and formatting)
+- **Validate:** `hassfest` (check by Home Assistant) and the HACS check
+
+The GitHub Actions used are pinned to a commit SHA with the version as a comment.
+[Dependabot](.github/dependabot.yml) checks weekly for new versions and
+proposes updates as pull requests.
+
+In addition, the workflow [`update-check.yml`](.github/workflows/update-check.yml)
+checks all external components every Monday and creates an issue with the label
+`aktualisierung` for every outdated component:
+- **GitHub Actions** in `.github/workflows` (new release)
+- **Python packages** pinned in `requirements_test.txt` or the workflows
+  (for example `ruff`, `pytest-homeassistant-custom-component`)
+- **Home Assistant:** new monthly release compared with the version tested in the README and
+  a higher minimum Python version than in the test matrix
+
+Once the component is current again, the workflow closes the issue itself. The checks are
+in [`.github/scripts/check_updates.py`](.github/scripts/check_updates.py); locally,
+`python .github/scripts/check_updates.py --dry-run` shows the result without changing issues.
+
+All HTTP calls go through `custom_components/syno_extended/api.py`
+(see `CLAUDE.md`).
+
+[`docs/synology/`](docs/synology/README.md) contains an index (in German) of the official
+Synology developer documentation: list of documents, all `SYNO.*` APIs with document and page,
+and the source URLs. The documents themselves are copyrighted and not part of the
+repository; `python3 tools/fetch_synology_docs.py` downloads them locally to `docs/synology/`
+(ignored by Git).
+
+```bash
+pip install -r requirements_test.txt
+pytest
+```
+
+README and changelog exist in German (`README.md`, `CHANGELOG.md`) and English
+(`README.en.md`, `CHANGELOG.en.md`). Both versions are maintained together: every change
+goes into both files, with the same structure. A test (`tests/test_docs.py`) checks that
+headings and changelog entries match.
+
+### Test coverage
+
+Coverage (lines and branches) is measured by `pytest-cov`, which is installed with
+`pytest-homeassistant-custom-component`. The settings are in
+`pyproject.toml` (`[tool.coverage.*]`), the call follows the
+[Home Assistant developer documentation](https://github.com/home-assistant/developers.home-assistant/blob/master/docs/development_testing.md):
+
+```bash
+pytest --cov --cov-report=term-missing
+```
+
+`Missing` lists the lines and branches that were not executed. `--cov-report=html` additionally
+creates a report in `htmlcov/`. The CI shows the coverage in the log and in the
+summary of the Actions run and fails if it drops below 97 %
+(`--cov-fail-under=97` in `.github/workflows/tests.yml`).
+
+## Releases
+
+Changes are listed in [`CHANGELOG.en.md`](CHANGELOG.en.md) (German: [`CHANGELOG.md`](CHANGELOG.md));
+what is not yet part of a release is listed there under "Unreleased". Releases are created by the workflow
+`release.yml` with the notes from the German changelog – either by a tag `vX.Y.Z` or manually under
+*Actions → Release → Run workflow* (on `main`, input e.g. `0.1.0`; the tag is then created).
+The version must match `manifest.json`. The Marketplace or HACS then show the version number
+instead of the commit hash and offer new releases as updates.
+
+### Pre-releases
+
+For testing before a release, the workflow `prerelease.yml` creates a pre-release from the
+current state of `main`: *Actions → Pre-release → Run workflow*, the input is the planned
+next version, e.g. `0.1.0`. This results in `v0.1.0b1`, on the next run `v0.1.0b2` and so on,
+with the notes from "Unreleased". No pull request is needed; `main` stays
+unchanged (the version `0.1.0b1` only exists in the commit of the tag).
+
+The Marketplace only offers pre-releases if the switch **Pre-release** of the repository
+is turned on: *Settings → Devices & services → Marketplace → Syno Extended*,
+enable the entity **Pre-release** there, which is disabled by default, and turn it on
+([documentation](https://www.home-assistant.io/integrations/marketplace)). Everyone else keeps
+getting stable releases only.

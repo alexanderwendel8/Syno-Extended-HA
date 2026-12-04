@@ -1,0 +1,99 @@
+{
+  "entity": {
+    "sensor": {
+      "memory": {
+        "default": "mdi:memory"
+      },
+      "dsm_version": {
+        "default": "mdi:nas"
+      },
+      "vm_status": {
+        "default": "mdi:monitor",
+        "state": {
+          "running": "mdi:monitor",
+          "shutdown": "mdi:monitor-off",
+          "crashed": "mdi:monitor-off",
+          "inaccessible": "mdi:monitor-off"
+        }
+      },
+      "vm_vcpus": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "vm_memory": {
+        "default": "mdi:memory"
+      },
+      "vmm_host_status": {
+        "default": "mdi:server"
+      },
+      "vmm_host_free_memory": {
+        "default": "mdi:memory"
+      },
+      "vmm_host_free_cpu_threads": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "vmm_storage_status": {
+        "default": "mdi:database"
+      },
+      "vmm_storage_used": {
+        "default": "mdi:database"
+      },
+      "vmm_storage_size": {
+        "default": "mdi:database-outline"
+      },
+      "vm_disk_size": {
+        "default": "mdi:harddisk"
+      },
+      "vm_storage": {
+        "default": "mdi:database"
+      },
+      "vm_mac_address": {
+        "default": "mdi:ethernet"
+      },
+      "vm_network": {
+        "default": "mdi:lan"
+      },
+      "vm_description": {
+        "default": "mdi:text"
+      },
+      "vmm_host_memory_usage": {
+        "default": "mdi:memory"
+      },
+      "vmm_host_cpu_threads_usage": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "vmm_host_total_memory": {
+        "default": "mdi:memory"
+      },
+      "vmm_host_total_cpu_threads": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "vmm_storage_usage": {
+        "default": "mdi:database"
+      },
+      "vmm_storage_host": {
+        "default": "mdi:server"
+      },
+      "vmm_storage_volume": {
+        "default": "mdi:folder"
+      }
+    },
+    "switch": {
+      "vm_power": {
+        "default": "mdi:monitor",
+        "state": {
+          "off": "mdi:monitor-off"
+        }
+      }
+    },
+    "button": {
+      "vm_force_power_off": {
+        "default": "mdi:power-plug-off"
+      }
+    },
+    "select": {
+      "vm_autostart": {
+        "default": "mdi:restart"
+      }
+    }
+  }
+}

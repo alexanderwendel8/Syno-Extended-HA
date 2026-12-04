@@ -1,0 +1,61 @@
+"""Diagnostics support for Syno Extended."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.const import (
+    CONF_DEVICE_ID,
+    CONF_HOST,
+    CONF_PASSWORD,
+    CONF_USERNAME,
+)
+from homeassistant.core import HomeAssistant
+
+from . import SynoExtendedConfigEntry
+
+# Never expose credentials, the device ID (replaces the 2-factor code), the
+# host or the serial number (unique ID of the entry) in downloaded diagnostics.
+TO_REDACT = {
+    CONF_DEVICE_ID,
+    CONF_HOST,
+    CONF_PASSWORD,
+    CONF_USERNAME,
+    "unique_id",
+    "title",
+}
+
+
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant, entry: SynoExtendedConfigEntry
+) -> dict[str, Any]:
+    """Return diagnostics for a config entry."""
+    coordinator = entry.runtime_data.system_coordinator
+    info = coordinator.data
+    return {
+        "entry": async_redact_data(entry.as_dict(), TO_REDACT),
+        "api_groups": sorted(entry.runtime_data.api_groups),
+        # Only counts and states: names of virtual machines can be personal.
+        "vmm_coordinator": (
+            None
+            if (vmm := entry.runtime_data.vmm_coordinator) is None
+            else {
+                "last_update_success": vmm.last_update_success,
+                "guest_states": sorted(
+                    guest.status for guest in vmm.data.guests.values()
+                )
+                if vmm.data
+                else None,
+                "host_count": len(vmm.data.hosts) if vmm.data else None,
+                "storage_count": len(vmm.data.storages) if vmm.data else None,
+            }
+        ),
+        "system_coordinator": {
+            "last_update_success": coordinator.last_update_success,
+            "model": info.model,
+            "version_string": info.version_string,
+            "temperature": info.temperature,
+            "ram_mb": info.ram_mb,
+        },
+    }

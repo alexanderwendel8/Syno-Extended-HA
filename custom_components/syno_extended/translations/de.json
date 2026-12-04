@@ -1,0 +1,244 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit Synology NAS verbinden",
+        "description": "Gib die Verbindungsdaten deines Synology NAS ein. Verwendet wird die DSM Web API über HTTPS.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        },
+        "data_description": {
+          "host": "Hostname, IPv4- oder IPv6-Adresse des NAS, ohne https:// (z. B. 192.168.1.10, nas.local oder fd00::1).",
+          "port": "Normalerweise 5001 (HTTPS-Port von DSM).",
+          "username": "DSM-Konto; empfohlen ist ein eigenes Konto für Home Assistant. Bei 2-Faktor-Authentifizierung wird der Code im nächsten Schritt abgefragt.",
+          "verify_ssl": "Nur deaktivieren, wenn das NAS ein selbstsigniertes Zertifikat verwendet."
+        }
+      },
+      "reconfigure": {
+        "title": "Synology NAS neu konfigurieren",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        },
+        "data_description": {
+          "host": "Hostname, IPv4- oder IPv6-Adresse des NAS, ohne https:// (z. B. 192.168.1.10, nas.local oder fd00::1).",
+          "port": "Normalerweise 5001 (HTTPS-Port von DSM)."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Synology NAS erneut authentifizieren",
+        "description": "Das Passwort von {username} für {host} ist nicht mehr gültig. Bitte das aktuelle eingeben.",
+        "data": {
+          "password": "Passwort"
+        }
+      },
+      "otp": {
+        "title": "2-Faktor-Authentifizierung",
+        "description": "Das Konto {username} verwendet 2-Faktor-Authentifizierung. Gib einmalig den aktuellen Code ein. DSM merkt sich Home Assistant danach als vertrauenswürdiges Gerät, sodass später kein Code mehr nötig ist.",
+        "data": {
+          "otp_code": "Bestätigungscode"
+        }
+      },
+      "api_groups": {
+        "title": "API-Gruppen",
+        "description": "Die Verbindung steht. Wähle aus, welche der API-Gruppen, die dein NAS anbietet, Home Assistant nutzen soll. Gruppen von Paketen, die nicht installiert sind, werden nicht aufgeführt. Allgemeine Systeminformationen werden immer gelesen.",
+        "data": {
+          "api_groups": "API-Gruppen"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "invalid_auth": "Benutzername oder Passwort ungültig",
+      "account_disabled": "Das Konto ist deaktiviert",
+      "permission_denied": "Das Konto darf sich nicht anmelden oder hat die Berechtigung nicht",
+      "invalid_otp": "Der Bestätigungscode wurde nicht akzeptiert",
+      "two_factor_enforced": "DSM erzwingt für dieses Konto 2-Faktor-Authentifizierung. Bitte zuerst in DSM einrichten und dann erneut versuchen.",
+      "ip_blocked": "DSM hat die IP-Adresse von Home Assistant nach zu vielen fehlgeschlagenen Anmeldungen gesperrt. Die Sperre in DSM aufheben oder warten, bis sie abläuft.",
+      "password_expired": "Das Passwort ist abgelaufen oder muss geändert werden. Bitte zuerst in DSM ändern.",
+      "unknown": "Unerwarteter Fehler",
+      "invalid_host": "Ungültiger Host. Hostname, IPv4- oder IPv6-Adresse ohne https:// und ohne Pfad eingeben. Ein Port kann im Feld Port stehen oder angehängt werden, z. B. nas.local:5001 oder [fd00::1]:5001."
+    },
+    "abort": {
+      "already_configured": "Dieses NAS ist bereits eingerichtet",
+      "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
+      "reconfigure_successful": "Die Neukonfiguration war erfolgreich",
+      "wrong_device": "Die Verbindungsdaten gehören zu einem anderen NAS. Für ein weiteres NAS einen neuen Eintrag hinzufügen."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen",
+        "data": {
+          "scan_interval": "Abrufintervall"
+        },
+        "data_description": {
+          "scan_interval": "In Sekunden, mindestens 30."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "memory": {
+        "name": "Installierter Arbeitsspeicher"
+      },
+      "dsm_version": {
+        "name": "DSM-Version"
+      },
+      "vm_status": {
+        "name": "Status",
+        "state": {
+          "running": "Läuft",
+          "shutdown": "Ausgeschaltet",
+          "inaccessible": "Nicht erreichbar",
+          "booting": "Startet",
+          "shutting_down": "Fährt herunter",
+          "moving": "Wird migriert",
+          "stor_migrating": "Speicher wird migriert",
+          "creating": "Wird erstellt",
+          "importing": "Wird importiert",
+          "preparing": "Wird vorbereitet",
+          "ha_standby": "HA-Standby",
+          "unknown": "Unbekannt",
+          "crashed": "Abgestürzt",
+          "undefined": "Nicht definiert"
+        }
+      },
+      "vm_vcpus": {
+        "name": "Virtuelle CPUs"
+      },
+      "vm_memory": {
+        "name": "Arbeitsspeicher"
+      },
+      "vmm_host_status": {
+        "name": "VMM-Host {name} Status",
+        "state": {
+          "running": "Läuft",
+          "inaccessible": "Nicht erreichbar",
+          "network_warn": "Netzwerkwarnung",
+          "control_unavail": "Steuerung nicht verfügbar"
+        }
+      },
+      "vmm_host_free_memory": {
+        "name": "VMM-Host {name} freier Arbeitsspeicher"
+      },
+      "vmm_host_free_cpu_threads": {
+        "name": "VMM-Host {name} freie CPU-Threads"
+      },
+      "vmm_storage_status": {
+        "name": "VMM-Speicher {name} Status",
+        "state": {
+          "online": "Online",
+          "missing": "Fehlt",
+          "unavailable": "Nicht verfügbar",
+          "degraded": "Beeinträchtigt",
+          "crashed": "Abgestürzt",
+          "full": "Voll",
+          "provision_warning": "Warnung zur Bereitstellung"
+        }
+      },
+      "vmm_storage_used": {
+        "name": "VMM-Speicher {name} belegt"
+      },
+      "vmm_storage_size": {
+        "name": "VMM-Speicher {name} Größe"
+      },
+      "vm_disk_size": {
+        "name": "Laufwerksgröße"
+      },
+      "vm_storage": {
+        "name": "Speicherort"
+      },
+      "vm_mac_address": {
+        "name": "MAC-Adresse"
+      },
+      "vm_network": {
+        "name": "Netzwerk"
+      },
+      "vm_description": {
+        "name": "Beschreibung"
+      },
+      "vmm_host_memory_usage": {
+        "name": "VMM-Host {name} Arbeitsspeicher-Auslastung"
+      },
+      "vmm_host_cpu_threads_usage": {
+        "name": "VMM-Host {name} CPU-Threads-Auslastung"
+      },
+      "vmm_host_total_memory": {
+        "name": "VMM-Host {name} Arbeitsspeicher gesamt"
+      },
+      "vmm_host_total_cpu_threads": {
+        "name": "VMM-Host {name} CPU-Threads gesamt"
+      },
+      "vmm_storage_usage": {
+        "name": "VMM-Speicher {name} Belegung"
+      },
+      "vmm_storage_host": {
+        "name": "VMM-Speicher {name} Host"
+      },
+      "vmm_storage_volume": {
+        "name": "VMM-Speicher {name} Volume"
+      }
+    },
+    "switch": {
+      "vm_power": {
+        "name": "Eingeschaltet"
+      }
+    },
+    "button": {
+      "vm_force_power_off": {
+        "name": "Ausschalten erzwingen"
+      }
+    },
+    "select": {
+      "vm_autostart": {
+        "name": "Autostart",
+        "state": {
+          "off": "Aus",
+          "last_state": "Letzter Zustand",
+          "on": "Ein"
+        }
+      }
+    }
+  },
+  "selector": {
+    "api_groups": {
+      "options": {
+        "download_station": "Download Station",
+        "virtual_machine_manager": "Virtual Machine Manager"
+      }
+    }
+  },
+  "exceptions": {
+    "vmm_cluster_unavailable": {
+      "message": "Virtual Machine Manager ist nicht bereit oder der Host von {name} ist offline (Fehlercode {code})."
+    },
+    "vmm_insufficient_cpu": {
+      "message": "{name} kann nicht eingeschaltet werden: zu wenige CPU-Threads auf dem Host (Fehlercode {code})."
+    },
+    "vmm_insufficient_memory": {
+      "message": "{name} kann nicht eingeschaltet werden: zu wenig Arbeitsspeicher auf dem Host (Fehlercode {code})."
+    },
+    "vmm_already_on": {
+      "message": "{name} ist bereits eingeschaltet (Fehlercode {code})."
+    },
+    "vmm_already_off": {
+      "message": "{name} ist bereits ausgeschaltet (Fehlercode {code})."
+    },
+    "vmm_unknown": {
+      "message": "Virtual Machine Manager hat die Aktion für {name} abgelehnt (Fehlercode {code})."
+    },
+    "vmm_request_failed": {
+      "message": "Die Aktion für {name} konnte nicht an das NAS gesendet werden."
+    }
+  }
+}
