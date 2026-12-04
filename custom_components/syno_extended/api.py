@@ -19,9 +19,11 @@ Accounts with 2-factor authentication log in once with a code (``otp_code``)
 and ask for a device token (``enable_device_token``); later logins send the
 returned device ID (``device_id``) instead of a code.
 
-Deviation from the examples of the guide: parameters are sent as POST body
-instead of in the URL (the guide allows GET and POST), so that password,
-session ID and codes do not show up in URLs and logs.
+Deviation from the examples of the guide: the parameters of a request are sent
+as POST body instead of in the URL (the guide allows GET and POST), so that
+password and codes do not show up in URLs and logs. Session ID and SynoToken
+are the exception: they go in the URL, as in the examples of the guide. A real
+NAS answered requests with both in the body with error code 119.
 """
 
 from __future__ import annotations
@@ -394,16 +396,24 @@ class SynoApiClient:
         """Device ID that replaces the 2-factor code, None without 2FA."""
         return self._device_id
 
-    async def _async_request(self, path: str, params: Mapping[str, Any]) -> Any:
+    async def _async_request(
+        self,
+        path: str,
+        params: Mapping[str, Any],
+        session_params: Mapping[str, str] | None = None,
+    ) -> Any:
         """Send one request and return the ``data`` of a successful response.
 
-        Guide, "Making API Requests" and "Parsing API Response".
+        ``params`` are sent as body, ``session_params`` (session ID and
+        SynoToken) in the URL. Guide, "Making API Requests" and "Parsing API
+        Response".
         """
         api = params["api"]
         try:
             async with self._session.post(
                 self._base_url / "webapi" / path,
                 data=params,
+                params=session_params,
                 timeout=REQUEST_TIMEOUT,
                 # None = default verification, False = no verification.
                 ssl=None if self._verify_ssl else False,
@@ -537,9 +547,9 @@ class SynoApiClient:
         if otp_code and with_tokens and (did := _field(data, "did", str)):
             self._device_id = did
 
-    def _session_params(self) -> dict[str, Any]:
+    def _session_params(self) -> dict[str, str]:
         """Return session ID and, if DSM issued one, the SynoToken."""
-        params: dict[str, Any] = {"_sid": self._sid}
+        params: dict[str, str] = {"_sid": self._sid or ""}
         if self._syno_token:
             params["SynoToken"] = self._syno_token
         return params
@@ -556,10 +566,10 @@ class SynoApiClient:
             "api": API_AUTH,
             "version": auth.version,
             "method": "logout",
-            **self._session_params(),
         }
+        session_params = self._session_params()
         self._sid = self._syno_token = None
-        await self._async_request(auth.path, params)
+        await self._async_request(auth.path, params, session_params)
 
     async def _async_call(self, api: str, method: str, **params: Any) -> Any:
         """Call an API method in the session (step 3); log in (again) if needed."""
@@ -581,8 +591,8 @@ class SynoApiClient:
                         "version": info.version,
                         "method": method,
                         **encoded,
-                        **self._session_params(),
                     },
+                    self._session_params(),
                 )
             except SynoErrorCode as err:
                 if err.code == ERROR_NO_PERMISSION:

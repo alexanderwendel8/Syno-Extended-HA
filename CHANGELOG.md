@@ -53,6 +53,14 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
   lassen sich an- oder abwählen. Angeboten werden nur Gruppen, deren Paket auf dem NAS
   installiert ist. Für Download Station gibt es noch keine Entitäten.
 
+### Behoben
+
+- Die Einrichtung scheiterte an einem echten NAS mit „Verbindung fehlgeschlagen“: Nach der
+  erfolgreichen Anmeldung lehnte DSM die erste Abfrage mit Fehlercode 119 (ungültige
+  Sitzung) ab. Sitzungs-ID und CSRF-Token (`SynoToken`) stehen jetzt wie in den Beispielen
+  des Guides in der URL statt im Request-Body. Abgelehnte Anmeldungen stehen außerdem mit
+  ihrem Grund im Debug-Protokoll.
+
 ### Entwicklung
 
 - Workflows für Tests (`pytest`, `ruff`), Validierung (`hassfest`, HACS), Releases,

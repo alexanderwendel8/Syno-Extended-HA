@@ -168,8 +168,8 @@ Home Assistant (`<config>/.storage/core.config_entries`), not in
 - The password is shown as a masked field in the UI and never pre-filled.
 - Password, username, host, serial number and device ID are redacted in diagnostics
   and not logged.
-- Password, session ID and verification code are sent in the request body,
-  not in the URL.
+- Password and verification code are sent in the request body, not in the URL.
+  Session ID and CSRF token (`SynoToken`) are in the URL because DSM expects them there.
 - The verification code of the 2-factor authentication is not stored, only the
   device ID DSM issues for it. It can be revoked in DSM.
 - SSL verification is enabled by default.

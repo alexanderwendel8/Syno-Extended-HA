@@ -53,6 +53,13 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
   turned on or off. Only groups whose package is installed on the NAS are offered.
   There are no entities for Download Station yet.
 
+### Fixed
+
+- Setup failed on a real NAS with "Failed to connect": after the successful login, DSM
+  rejected the first query with error code 119 (invalid session). Session ID and CSRF token
+  (`SynoToken`) are now in the URL, as in the examples of the guide, instead of in the
+  request body. Rejected logins are also written to the debug log with their reason.
+
 ### Development
 
 - Workflows for tests (`pytest`, `ruff`), validation (`hassfest`, HACS), releases,

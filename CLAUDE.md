@@ -14,7 +14,9 @@
   `SESSION_ERRORS`, `BUSY_ERRORS`); neue nur aus der Doku ergänzen.
 - Basis-URL: `https://{host}:{port}/webapi/<Pfad>` (Standard-Port 5001). Nur HTTPS, weil
   das Passwort übertragen wird. Abweichend von den Beispielen im Guide stehen die Parameter
-  im Request-Body (POST), nicht in der URL; der Guide erlaubt GET und POST.
+  im Request-Body (POST), nicht in der URL; der Guide erlaubt GET und POST. Ausnahme:
+  `_sid` und `SynoToken` stehen wie im Guide in der URL, weil ein echtes NAS Anfragen mit
+  beiden im Body mit Fehlercode 119 abgelehnt hat.
 - `SYNO.DSM.Info` (Systemdaten) steht in keinem der offiziellen Guides; für solche
   DSM-internen APIs gibt es keine offizielle Dokumentation. Verhalten am echten NAS prüfen
   und im Docstring vermerken, dass die API nicht dokumentiert ist.
