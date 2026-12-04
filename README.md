@@ -30,8 +30,8 @@ Bisher an keinem echten NAS getestet. Die automatischen Tests laufen mit:
 - Home Assistant 2025.8.0 oder neuer
 - Synology NAS mit DSM 7, über **HTTPS** erreichbar (Standard-Port 5001).
   HTTP wird nicht unterstützt, weil das Passwort übertragen wird.
-- Ein DSM-Konto **ohne 2-Faktor-Authentifizierung**; empfohlen ist ein eigenes
-  Konto für Home Assistant.
+- Ein DSM-Konto; empfohlen ist ein eigenes Konto für Home Assistant. Konten mit
+  2-Faktor-Authentifizierung werden unterstützt.
 
 ## Installation
 
@@ -50,9 +50,15 @@ Alternativ den Ordner `custom_components/syno_extended` von Hand nach
 |---|---|
 | Host | Hostname, IPv4- oder IPv6-Adresse des NAS, ohne `https://` |
 | Port | Standard 5001 (HTTPS-Port von DSM) |
-| Benutzername | DSM-Konto ohne 2-Faktor-Authentifizierung |
+| Benutzername | DSM-Konto |
 | Passwort | wird verdeckt angezeigt und nie vorausgefüllt |
 | SSL-Zertifikat prüfen | nur bei selbstsigniertem Zertifikat ausschalten |
+
+Verwendet das Konto 2-Faktor-Authentifizierung, fragt ein zweiter Schritt einmalig
+nach dem Bestätigungscode. DSM merkt sich Home Assistant danach als
+vertrauenswürdiges Gerät („Home Assistant“), sodass spätere Anmeldungen keinen
+Code brauchen. Entfernt man das Gerät in DSM, fragt Home Assistant erneut nach
+Passwort und Code.
 
 Je NAS entsteht ein Eintrag; die Seriennummer verhindert, dass dasselbe NAS
 doppelt eingerichtet wird. Host, Port, Zugangsdaten und SSL-Prüfung lassen sich
@@ -83,8 +89,12 @@ Daten daher regelmäßig ab. Unter *⋮ → Optionen* einstellbar:
 |---|---|---|
 | Abrufintervall | 60 s | min. 30 s |
 
-Die Integration meldet sich einmal an und verwendet die Sitzung weiter. Läuft
-die Sitzung ab, meldet sie sich selbst neu an; beim Entladen meldet sie sich ab.
+Der Verbindungsaufbau folgt dem „DSM Login Web API Guide“ von Synology: Die
+Integration fragt zuerst ab, wo die benötigten APIs liegen und welche Versionen
+das NAS unterstützt (`SYNO.API.Info`), meldet sich dann an (`SYNO.API.Auth`,
+Version 6) und schickt Sitzungs-ID und CSRF-Token (`SynoToken`) mit jeder
+Anfrage mit. Die Sitzung wird weiterverwendet; läuft sie ab, meldet sich die
+Integration selbst neu an, beim Entladen meldet sie sich ab.
 
 ## Speicherung der Zugangsdaten
 
@@ -93,9 +103,12 @@ Home Assistant gespeichert (`<config>/.storage/core.config_entries`), nicht in
 der `configuration.yaml`. Zusätzlich gilt:
 
 - Das Passwort wird im UI als verdecktes Feld angezeigt und nie vorausgefüllt.
-- Passwort, Benutzername, Host und Seriennummer werden in Diagnosedaten
+- Passwort, Benutzername, Host, Seriennummer und Geräte-ID werden in Diagnosedaten
   geschwärzt und nicht geloggt.
-- Passwort und Sitzungs-ID werden im Request-Body gesendet, nicht in der URL.
+- Passwort, Sitzungs-ID und Bestätigungscode werden im Request-Body gesendet,
+  nicht in der URL.
+- Der Bestätigungscode der 2-Faktor-Authentifizierung wird nicht gespeichert,
+  nur die Geräte-ID, die DSM dafür ausstellt. Sie lässt sich in DSM widerrufen.
 - SSL-Prüfung ist standardmäßig aktiviert.
 
 Schütze das `.storage`-Verzeichnis und deine Backups entsprechend

@@ -30,8 +30,8 @@ Not tested on a real NAS yet. The automated tests run with:
 - Home Assistant 2025.8.0 or newer
 - Synology NAS with DSM 7, reachable over **HTTPS** (default port 5001).
   HTTP is not supported, because the password is transmitted.
-- A DSM account **without 2-factor authentication**; a dedicated account for
-  Home Assistant is recommended.
+- A DSM account; a dedicated account for Home Assistant is recommended. Accounts
+  with 2-factor authentication are supported.
 
 ## Installation
 
@@ -50,9 +50,14 @@ Alternatively copy the folder `custom_components/syno_extended` to
 |---|---|
 | Host | Hostname, IPv4 or IPv6 address of the NAS, without `https://` |
 | Port | Default 5001 (HTTPS port of DSM) |
-| Username | DSM account without 2-factor authentication |
+| Username | DSM account |
 | Password | shown masked and never pre-filled |
 | Verify SSL certificate | only turn off for a self-signed certificate |
+
+If the account uses 2-factor authentication, a second step asks for the
+verification code once. DSM then remembers Home Assistant as a trusted device
+("Home Assistant"), so later logins need no code. If the device is removed in
+DSM, Home Assistant asks for password and code again.
 
 One entry is created per NAS; the serial number prevents the same NAS from
 being set up twice. Host, port, credentials and SSL verification can be changed
@@ -83,8 +88,12 @@ the data regularly. Adjustable under *⋮ → Options*:
 |---|---|---|
 | Update interval | 60 s | min. 30 s |
 
-The integration logs in once and keeps using the session. If the session
-expires, it logs in again by itself; it logs out when it is unloaded.
+The connection follows Synology's "DSM Login Web API Guide": the integration
+first asks where the required APIs live and which versions the NAS supports
+(`SYNO.API.Info`), then logs in (`SYNO.API.Auth`, version 6) and sends session
+ID and CSRF token (`SynoToken`) with every request. The session is reused; if
+it expires, the integration logs in again by itself, and it logs out when it is
+unloaded.
 
 ## Storage of the credentials
 
@@ -93,9 +102,12 @@ Home Assistant (`<config>/.storage/core.config_entries`), not in
 `configuration.yaml`. In addition:
 
 - The password is shown as a masked field in the UI and never pre-filled.
-- Password, username, host and serial number are redacted in diagnostics and
-  not logged.
-- Password and session ID are sent in the request body, not in the URL.
+- Password, username, host, serial number and device ID are redacted in diagnostics
+  and not logged.
+- Password, session ID and verification code are sent in the request body,
+  not in the URL.
+- The verification code of the 2-factor authentication is not stored, only the
+  device ID DSM issues for it. It can be revoked in DSM.
 - SSL verification is enabled by default.
 
 Protect the `.storage` directory and your backups accordingly

@@ -14,7 +14,7 @@
         "data_description": {
           "host": "Hostname, IPv4 or IPv6 address of the NAS, without https:// (e.g. 192.168.1.10, nas.local or fd00::1).",
           "port": "Usually 5001 (HTTPS port of DSM).",
-          "username": "DSM account without 2-factor authentication; a dedicated account for Home Assistant is recommended.",
+          "username": "DSM account; a dedicated account for Home Assistant is recommended. With 2-factor authentication the code is asked for in the next step.",
           "verify_ssl": "Disable only if the NAS uses a self-signed certificate."
         }
       },
@@ -38,12 +38,24 @@
         "data": {
           "password": "Password"
         }
+      },
+      "otp": {
+        "title": "2-factor authentication",
+        "description": "The account {username} uses 2-factor authentication. Enter the current code once. DSM then remembers Home Assistant as a trusted device, so no code is needed afterwards.",
+        "data": {
+          "otp_code": "Verification code"
+        }
       }
     },
     "error": {
       "cannot_connect": "Failed to connect",
-      "invalid_auth": "Invalid username or password, or the account is disabled or blocked",
-      "two_factor_required": "The account uses 2-factor authentication, which is not supported. Use an account without it.",
+      "invalid_auth": "Invalid username or password",
+      "account_disabled": "The account is disabled",
+      "permission_denied": "The account is not allowed to log in or lacks the permission",
+      "invalid_otp": "The verification code was not accepted",
+      "two_factor_enforced": "DSM enforces 2-factor authentication for this account. Set it up in DSM first, then try again.",
+      "ip_blocked": "DSM has blocked the IP address of Home Assistant after too many failed logins. Remove the block in DSM or wait until it expires.",
+      "password_expired": "The password has expired or must be changed. Change it in DSM first.",
       "unknown": "Unexpected error",
       "invalid_host": "Invalid host. Enter a hostname, IPv4 or IPv6 address without https:// or a path. A port can be entered in the port field or appended, e.g. nas.local:5001 or [fd00::1]:5001."
     },

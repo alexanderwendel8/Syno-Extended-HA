@@ -3,20 +3,38 @@
 All HTTP calls of the integration go through this module. Every client method
 names the Web API (``api``, ``method``) it calls in its docstring.
 
-The Web API is used as described in Synology's "DSM Login Web API Guide":
-``SYNO.API.Info`` tells where an API lives and which versions it supports,
-``SYNO.API.Auth`` opens a session, whose ID is sent with every further request.
+The connection follows Synology's "DSM Login Web API Guide" (locally:
+``docs/synology/text/dsm-login-web-api.md``), chapter 2 "API Workflow":
+
+1. ``SYNO.API.Info`` (always at ``/webapi/entry.cgi``) tells the path, the
+   supported versions and the request format of every API used.
+2. ``SYNO.API.Auth`` ``login`` opens a session. With ``format=sid`` the
+   session ID is only returned in the response (no cookie) and sent as
+   ``_sid`` with every request. With ``enable_syno_token=yes`` DSM also
+   returns a CSRF token, sent as ``SynoToken`` with every request.
+3. Requests to other APIs use path and version from step 1.
+4. ``SYNO.API.Auth`` ``logout`` closes the session.
+
+Accounts with 2-factor authentication log in once with a code (``otp_code``)
+and ask for a device token (``enable_device_token``); later logins send the
+returned device ID (``device_id``) instead of a code.
+
+Deviation from the examples of the guide: parameters are sent as POST body
+instead of in the URL (the guide allows GET and POST), so that password,
+session ID and codes do not show up in URLs and logs.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+import json
 import logging
 from typing import Any
 
 import aiohttp
 from homeassistant.const import (
+    CONF_DEVICE_ID,
     CONF_HOST,
     CONF_PASSWORD,
     CONF_PORT,
@@ -35,28 +53,40 @@ API_INFO = "SYNO.API.Info"
 API_AUTH = "SYNO.API.Auth"
 API_DSM_INFO = "SYNO.DSM.Info"
 
-# Path of SYNO.API.Info (DSM Login Web API Guide, "Retrieve API Information");
-# fixed, all other paths are read from its response.
+# "The location of SYNO.API.Info is fixed" (guide, "Making API Requests").
 API_INFO_PATH = "entry.cgi"
+API_INFO_VERSION = 1
 
-# Highest API versions this client was written for. The version sent is the
-# lower one of this and the maximum version the NAS reports.
+# Versions this client was written for. SYNO.API.Auth: 6 is the version the
+# guide recommends (available: 3 - 7). The version sent is the lower one of
+# this and the maximum version the NAS reports.
 API_VERSIONS = {API_AUTH: 6, API_DSM_INFO: 2}
+# SynoToken and device token exist since version 6 of SYNO.API.Auth.
+AUTH_VERSION_TOKENS = 6
 
-# Error codes of SYNO.API.Auth (login).
-_AUTH_ERRORS = {
-    400: "Wrong username or password",
-    401: "Account is disabled",
-    402: "Permission denied",
-    407: "IP address is blocked",
-    408: "Password has expired",
-    409: "Password has expired",
-    410: "Password must be changed",
+# Name under which DSM lists Home Assistant as a trusted device (2FA).
+DEVICE_NAME = "Home Assistant"
+
+# "API Error Codes" of SYNO.API.Auth -> reason, also used as translation key.
+AUTH_ERRORS = {
+    400: "invalid_auth",  # No such account or incorrect password.
+    401: "account_disabled",  # Disabled account.
+    402: "permission_denied",  # Denied permission.
+    403: "otp_required",  # 2-factor authentication code required.
+    404: "invalid_otp",  # Failed to authenticate 2-factor authentication code.
+    406: "two_factor_enforced",  # Enforce to authenticate with 2FA code.
+    407: "ip_blocked",  # Blocked IP source.
+    408: "password_expired",  # Expired password cannot change.
+    409: "password_expired",  # Expired password.
+    410: "password_expired",  # Password must be changed.
 }
-_TWO_FACTOR_ERRORS = {403, 404, 406}
-# Common error codes that mean the session is no longer valid.
-_SESSION_ERRORS = {106, 107, 119}
-_ERROR_NO_PERMISSION = 105
+# "Common Error Codes" of all APIs.
+ERROR_NO_PERMISSION = 105
+# Session timeout, interrupted by duplicated login, invalid session, request
+# source IP does not match the login IP: a new login is needed.
+SESSION_ERRORS = {106, 107, 119, 150}
+# "The network connection is unstable or the system is busy."
+BUSY_ERRORS = {109, 110, 111, 117, 118}
 
 
 class SynoApiError(Exception):
@@ -64,27 +94,44 @@ class SynoApiError(Exception):
 
 
 class SynoCannotConnect(SynoApiError):
-    """Raised when the NAS cannot be reached."""
+    """Raised when the NAS cannot be reached or reports to be busy."""
 
 
 class SynoInvalidAuth(SynoApiError):
-    """Raised when the login fails or the account lacks permissions."""
+    """Raised when the login fails or the account lacks permissions.
+
+    ``reason`` is one of the values of ``AUTH_ERRORS``.
+    """
+
+    def __init__(self, reason: str = "invalid_auth") -> None:
+        super().__init__(f"Login failed: {reason}")
+        self.reason = reason
 
 
-class SynoTwoFactorRequired(SynoInvalidAuth):
-    """Raised when the account needs a 2-factor code, which is not supported."""
+class SynoOtpRequired(SynoInvalidAuth):
+    """Raised when DSM asks for a 2-factor code (or a new one)."""
 
 
 class SynoResponseError(SynoApiError):
     """Raised when a response cannot be read (invalid JSON, unexpected content)."""
 
 
-class _SynoErrorCode(SynoApiError):
+class SynoErrorCode(SynoApiError):
     """A response with ``success: false``; carries the DSM error code."""
 
     def __init__(self, api: str, code: int) -> None:
         super().__init__(f"{api} failed with error code {code}")
         self.code = code
+
+
+@dataclass(frozen=True, slots=True)
+class SynoApiInfo:
+    """Where an API lives (``SYNO.API.Info``, ``query``)."""
+
+    path: str
+    version: int
+    # True if ``requestFormat`` is "JSON": parameter values are JSON encoded.
+    json_parameters: bool = False
 
 
 def _field(data: Mapping[str, Any], key: str, expected: type | tuple[type, ...]) -> Any:
@@ -133,6 +180,7 @@ class SynoApiClient:
         username: str,
         password: str,
         verify_ssl: bool = True,
+        device_id: str | None = None,
     ) -> None:
         """Initialize the client. No request is made here."""
         self._session = session
@@ -140,15 +188,20 @@ class SynoApiClient:
         self._username = username
         self._password = password
         self._verify_ssl = verify_ssl
+        self._device_id = device_id
         self._sid: str | None = None
-        # API name -> (path, version), filled by SYNO.API.Info.
-        self._apis: dict[str, tuple[str, int]] = {}
+        self._syno_token: str | None = None
+        self._apis: dict[str, SynoApiInfo] = {}
 
-    async def _async_post(self, path: str, params: Mapping[str, Any]) -> Any:
+    @property
+    def device_id(self) -> str | None:
+        """Device ID that replaces the 2-factor code, None without 2FA."""
+        return self._device_id
+
+    async def _async_request(self, path: str, params: Mapping[str, Any]) -> Any:
         """Send one request and return the ``data`` of a successful response.
 
-        Parameters are sent in the request body, so that password and session
-        ID are not part of the URL.
+        Guide, "Making API Requests" and "Parsing API Response".
         """
         api = params["api"]
         try:
@@ -163,6 +216,7 @@ class SynoApiClient:
                     raise SynoApiError(f"{api}: HTTP status {response.status}")
                 payload = await response.json(content_type=None)
         except (aiohttp.ClientError, TimeoutError) as err:
+            # Only the type: the text of the error can contain the host.
             raise SynoCannotConnect(f"{api}: {type(err).__name__}") from err
         except ValueError as err:
             raise SynoResponseError(f"{api}: response is not JSON") from err
@@ -172,24 +226,27 @@ class SynoApiClient:
         if payload["success"] is not True:
             error = payload.get("error")
             code = error.get("code") if isinstance(error, Mapping) else None
-            raise _SynoErrorCode(api, code if isinstance(code, int) else 0)
+            code = code if isinstance(code, int) else 0
+            if code in BUSY_ERRORS:
+                raise SynoCannotConnect(f"{api}: the NAS is busy (error code {code})")
+            raise SynoErrorCode(api, code)
         return payload.get("data")
 
     async def _async_discover(self) -> None:
-        """Read path and version of the used APIs.
+        """Read path, version and request format of the used APIs (step 1).
 
         ``SYNO.API.Info``, method ``query``.
         """
-        data = await self._async_post(
+        data = await self._async_request(
             API_INFO_PATH,
             {
                 "api": API_INFO,
-                "version": 1,
+                "version": API_INFO_VERSION,
                 "method": "query",
                 "query": ",".join(API_VERSIONS),
             },
         )
-        apis: dict[str, tuple[str, int]] = {}
+        apis: dict[str, SynoApiInfo] = {}
         for api, version in API_VERSIONS.items():
             info = data.get(api) if isinstance(data, Mapping) else None
             if not isinstance(info, Mapping):
@@ -198,84 +255,118 @@ class SynoApiClient:
             max_version = _field(info, "maxVersion", int)
             if not path or not max_version:
                 raise SynoResponseError(f"{api}: unexpected API information")
-            apis[api] = (path, min(version, max_version))
+            version = min(version, max_version)
+            if version < (_field(info, "minVersion", int) or 1):
+                raise SynoResponseError(f"{api}: no supported version on this NAS")
+            apis[api] = SynoApiInfo(
+                path, version, _field(info, "requestFormat", str) == "JSON"
+            )
         self._apis = apis
 
-    async def async_login(self) -> None:
-        """Open a session.
+    async def async_login(self, otp_code: str | None = None) -> None:
+        """Open a session (step 2).
 
-        ``SYNO.API.Auth``, method ``login``.
+        ``SYNO.API.Auth``, method ``login``. With ``otp_code`` DSM is asked for
+        a device token; the device ID is then available as ``device_id`` and
+        must be stored, it replaces the code at later logins.
         """
-        self._sid = None
+        self._sid = self._syno_token = None
         if not self._apis:
             await self._async_discover()
-        path, version = self._apis[API_AUTH]
+        auth = self._apis[API_AUTH]
+        params: dict[str, Any] = {
+            "api": API_AUTH,
+            "version": auth.version,
+            "method": "login",
+            "account": self._username,
+            "passwd": self._password,
+            # Session ID in the response instead of a cookie.
+            "format": "sid",
+        }
+        with_tokens = auth.version >= AUTH_VERSION_TOKENS
+        if with_tokens:
+            params["enable_syno_token"] = "yes"
+        if otp_code:
+            params["otp_code"] = otp_code
+            if with_tokens:
+                params["enable_device_token"] = "yes"
+                params["device_name"] = DEVICE_NAME
+        elif self._device_id and with_tokens:
+            params["device_name"] = DEVICE_NAME
+            params["device_id"] = self._device_id
         try:
-            data = await self._async_post(
-                path,
-                {
-                    "api": API_AUTH,
-                    "version": version,
-                    "method": "login",
-                    "account": self._username,
-                    "passwd": self._password,
-                    "format": "sid",
-                },
-            )
-        except _SynoErrorCode as err:
-            if err.code in _TWO_FACTOR_ERRORS:
-                raise SynoTwoFactorRequired(
-                    "2-factor authentication is not supported"
-                ) from err
-            if err.code in _AUTH_ERRORS:
-                raise SynoInvalidAuth(_AUTH_ERRORS[err.code]) from err
-            raise
+            data = await self._async_request(auth.path, params)
+        except SynoErrorCode as err:
+            reason = AUTH_ERRORS.get(err.code)
+            if reason is None:
+                raise
+            if reason == "otp_required":
+                raise SynoOtpRequired(reason) from err
+            raise SynoInvalidAuth(reason) from err
         sid = _field(data, "sid", str) if isinstance(data, Mapping) else None
         if not sid:
             raise SynoResponseError(f"{API_AUTH}: no session ID in response")
         self._sid = sid
+        # Optional: only returned if DSM protects against CSRF.
+        self._syno_token = _field(data, "synotoken", str) or None
+        if otp_code and with_tokens and (did := _field(data, "did", str)):
+            self._device_id = did
+
+    def _session_params(self) -> dict[str, Any]:
+        """Return session ID and, if DSM issued one, the SynoToken."""
+        params: dict[str, Any] = {"_sid": self._sid}
+        if self._syno_token:
+            params["SynoToken"] = self._syno_token
+        return params
 
     async def async_logout(self) -> None:
-        """Close the session, if there is one.
+        """Close the session, if there is one (step 4).
 
         ``SYNO.API.Auth``, method ``logout``.
         """
         if self._sid is None:
             return
-        sid, self._sid = self._sid, None
-        path, version = self._apis[API_AUTH]
-        await self._async_post(
-            path,
-            {"api": API_AUTH, "version": version, "method": "logout", "_sid": sid},
-        )
+        auth = self._apis[API_AUTH]
+        params = {
+            "api": API_AUTH,
+            "version": auth.version,
+            "method": "logout",
+            **self._session_params(),
+        }
+        self._sid = self._syno_token = None
+        await self._async_request(auth.path, params)
 
     async def _async_call(self, api: str, method: str, **params: Any) -> Any:
-        """Call an API method in the session; log in (again) if needed."""
+        """Call an API method in the session (step 3); log in (again) if needed."""
         for attempt in range(2):
             if self._sid is None:
                 await self.async_login()
-            path, version = self._apis[api]
+            info = self._apis[api]
+            # "use the JSON encoder for all other parameter values"
+            encoded = (
+                {key: json.dumps(value) for key, value in params.items()}
+                if info.json_parameters
+                else params
+            )
             try:
-                return await self._async_post(
-                    path,
+                return await self._async_request(
+                    info.path,
                     {
                         "api": api,
-                        "version": version,
+                        "version": info.version,
                         "method": method,
-                        "_sid": self._sid,
-                        **params,
+                        **encoded,
+                        **self._session_params(),
                     },
                 )
-            except _SynoErrorCode as err:
-                if err.code == _ERROR_NO_PERMISSION:
-                    raise SynoInvalidAuth(
-                        f"{api}: the account lacks the permission"
-                    ) from err
-                if err.code not in _SESSION_ERRORS or attempt:
+            except SynoErrorCode as err:
+                if err.code == ERROR_NO_PERMISSION:
+                    raise SynoInvalidAuth("permission_denied") from err
+                if err.code not in SESSION_ERRORS or attempt:
                     raise
                 # Session expired or was closed by DSM: log in once more.
                 _LOGGER.debug("Session is no longer valid, logging in again")
-                self._sid = None
+                self._sid = self._syno_token = None
         raise AssertionError("unreachable")  # pragma: no cover
 
     async def async_get_system_info(self) -> SynoSystemInfo:
@@ -301,4 +392,5 @@ def async_create_api_client(
         data[CONF_USERNAME],
         data[CONF_PASSWORD],
         data[CONF_VERIFY_SSL],
+        data.get(CONF_DEVICE_ID),
     )

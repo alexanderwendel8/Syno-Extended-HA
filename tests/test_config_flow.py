@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import (
+    CONF_DEVICE_ID,
     CONF_HOST,
     CONF_PASSWORD,
     CONF_PORT,
@@ -19,10 +20,11 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.syno_extended.api import (
+    SynoApiClient,
     SynoApiError,
     SynoCannotConnect,
     SynoInvalidAuth,
-    SynoTwoFactorRequired,
+    SynoOtpRequired,
 )
 from custom_components.syno_extended.config_flow import _parse_host
 from custom_components.syno_extended.const import DOMAIN
@@ -60,7 +62,8 @@ async def test_user_flow(hass: HomeAssistant, mock_api: dict[str, AsyncMock]) ->
     ("side_effect", "error"),
     [
         (SynoInvalidAuth, "invalid_auth"),
-        (SynoTwoFactorRequired, "two_factor_required"),
+        (SynoInvalidAuth("ip_blocked"), "ip_blocked"),
+        (SynoInvalidAuth("two_factor_enforced"), "two_factor_enforced"),
         (SynoCannotConnect, "cannot_connect"),
         (RuntimeError, "unknown"),
     ],
@@ -68,7 +71,7 @@ async def test_user_flow(hass: HomeAssistant, mock_api: dict[str, AsyncMock]) ->
 async def test_user_flow_errors(
     hass: HomeAssistant,
     mock_api: dict[str, AsyncMock],
-    side_effect: type[Exception],
+    side_effect: type[Exception] | Exception,
     error: str,
 ) -> None:
     """Errors are shown in the form; the flow can be completed afterwards."""
@@ -224,3 +227,108 @@ async def test_options_flow(
     assert config_entry.options == {CONF_SCAN_INTERVAL: 120}
     coordinator = config_entry.runtime_data.system_coordinator
     assert coordinator.update_interval.total_seconds() == 120
+
+
+def _otp_login(codes: dict[str | None, Exception | None]) -> AsyncMock:
+    """Return a login mock: maps the 2-factor code to the result."""
+
+    async def login(otp_code: str | None = None) -> None:
+        if (error := codes[otp_code]) is not None:
+            raise error
+
+    return AsyncMock(side_effect=login)
+
+
+async def test_user_flow_with_otp(
+    hass: HomeAssistant, mock_api: dict[str, AsyncMock]
+) -> None:
+    """An account with 2-factor authentication is asked for the code once."""
+    mock_api["login"].side_effect = _otp_login(
+        {
+            None: SynoOtpRequired("otp_required"),
+            "000000": SynoInvalidAuth("invalid_otp"),
+            "111111": SynoOtpRequired("otp_required"),
+            "123456": None,
+        }
+    ).side_effect
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}, data=dict(CONNECTION)
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "otp"
+    assert result["description_placeholders"] == {"username": "homeassistant"}
+
+    for code in ("000000", "111111"):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"otp_code": code}
+        )
+        assert result["step_id"] == "otp"
+        assert result["errors"] == {"base": "invalid_otp"}
+
+    with patch.object(SynoApiClient, "device_id", "device-1"):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"otp_code": "123 456"}
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {**CONNECTION, CONF_DEVICE_ID: "device-1"}
+
+
+async def test_reauth_with_new_device_id(
+    hass: HomeAssistant, mock_api: dict[str, AsyncMock]
+) -> None:
+    """A device ID DSM no longer accepts is replaced after a new code."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="DS920+",
+        unique_id=SERIAL,
+        data={**CONNECTION, CONF_DEVICE_ID: "device-old"},
+    )
+    entry.add_to_hass(hass)
+    mock_api["login"].side_effect = _otp_login(
+        {None: SynoOtpRequired("otp_required"), "123456": None}
+    ).side_effect
+
+    result = await entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: "new"}
+    )
+    assert result["step_id"] == "otp"
+    with patch.object(SynoApiClient, "device_id", "device-new"):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"otp_code": "123456"}
+        )
+        await hass.async_block_till_done()
+    assert result["reason"] == "reauth_successful"
+    assert entry.data == {
+        **CONNECTION,
+        CONF_PASSWORD: "new",
+        CONF_DEVICE_ID: "device-new",
+    }
+
+
+@pytest.mark.parametrize(
+    ("username", "device_id"), [("homeassistant", "device-1"), ("other", None)]
+)
+async def test_reconfigure_keeps_device_id_of_the_account(
+    hass: HomeAssistant,
+    mock_api: dict[str, AsyncMock],
+    username: str,
+    device_id: str | None,
+) -> None:
+    """The device ID is kept for the same account and dropped for another."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="DS920+",
+        unique_id=SERIAL,
+        data={**CONNECTION, CONF_DEVICE_ID: "device-1"},
+    )
+    entry.add_to_hass(hass)
+    result = await entry.start_reconfigure_flow(hass)
+    with patch.object(SynoApiClient, "device_id", None):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {**CONNECTION, CONF_USERNAME: username}
+        )
+        await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data.get(CONF_DEVICE_ID) == device_id
+    assert entry.data[CONF_USERNAME] == username

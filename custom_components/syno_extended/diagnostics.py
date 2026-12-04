@@ -5,14 +5,26 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
+from homeassistant.const import (
+    CONF_DEVICE_ID,
+    CONF_HOST,
+    CONF_PASSWORD,
+    CONF_USERNAME,
+)
 from homeassistant.core import HomeAssistant
 
 from . import SynoExtendedConfigEntry
 
-# Never expose credentials, the host or the serial number (unique ID of the
-# entry) in downloaded diagnostics.
-TO_REDACT = {CONF_HOST, CONF_PASSWORD, CONF_USERNAME, "unique_id", "title"}
+# Never expose credentials, the device ID (replaces the 2-factor code), the
+# host or the serial number (unique ID of the entry) in downloaded diagnostics.
+TO_REDACT = {
+    CONF_DEVICE_ID,
+    CONF_HOST,
+    CONF_PASSWORD,
+    CONF_USERNAME,
+    "unique_id",
+    "title",
+}
 
 
 async def async_get_config_entry_diagnostics(

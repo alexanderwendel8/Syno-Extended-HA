@@ -13,9 +13,9 @@ from custom_components.syno_extended.api import (
     SynoApiError,
     SynoCannotConnect,
     SynoInvalidAuth,
+    SynoOtpRequired,
     SynoResponseError,
     SynoSystemInfo,
-    SynoTwoFactorRequired,
     async_create_api_client,
 )
 
@@ -28,7 +28,15 @@ API_INFO = {
         "SYNO.DSM.Info": {"path": "entry.cgi", "minVersion": 1, "maxVersion": 2},
     },
 }
-LOGIN = {"success": True, "data": {"sid": "session-1", "did": "device"}}
+LOGIN = {
+    "success": True,
+    "data": {
+        "did": "device-1",
+        "is_portal_port": False,
+        "sid": "session-1",
+        "synotoken": "token-1",
+    },
+}
 DSM_INFO = {
     "success": True,
     "data": {
@@ -83,9 +91,11 @@ class FakeSession:
         return FakeResponse(response)
 
 
-def make_client(*responses: Any, verify_ssl: bool = True) -> SynoApiClient:
+def make_client(
+    *responses: Any, verify_ssl: bool = True, device_id: str | None = None
+) -> SynoApiClient:
     return SynoApiClient(
-        FakeSession(*responses), "nas.local", 5001, "user", "pw", verify_ssl
+        FakeSession(*responses), "nas.local", 5001, "user", "pw", verify_ssl, device_id
     )
 
 
@@ -123,13 +133,17 @@ async def test_system_info_logs_in_first() -> None:
         "account": "user",
         "passwd": "pw",
         "format": "sid",
+        "enable_syno_token": "yes",
     }
     assert getinfo[1] == {
         "api": "SYNO.DSM.Info",
         "version": 2,
         "method": "getinfo",
         "_sid": "session-1",
+        "SynoToken": "token-1",
     }
+    # No 2-factor login: no device ID.
+    assert client.device_id is None
     # Default certificate verification.
     assert getinfo[2] is None
 
@@ -151,8 +165,83 @@ async def test_older_api_version_and_no_ssl_verification() -> None:
     await client.async_login()
     _, login = calls(client)
     assert login[0] == "https://nas.local:5001/webapi/auth.cgi"
-    assert login[1]["version"] == 3
+    # Version 3 knows neither SynoToken nor device token.
+    assert login[1] == {
+        "api": "SYNO.API.Auth",
+        "version": 3,
+        "method": "login",
+        "account": "user",
+        "passwd": "pw",
+        "format": "sid",
+    }
     assert login[2] is False
+
+    client = make_client(api_info, LOGIN, device_id="device-0")
+    await client.async_login("123456")
+    assert calls(client)[1][1]["otp_code"] == "123456"
+    assert "enable_device_token" not in calls(client)[1][1]
+    assert client.device_id == "device-0"
+
+
+async def test_login_with_otp_and_device_token() -> None:
+    """A 2-factor login asks for a device token, later logins send the device ID."""
+    client = make_client(API_INFO, LOGIN, LOGIN)
+    await client.async_login("123456")
+    assert calls(client)[1][1] == {
+        "api": "SYNO.API.Auth",
+        "version": 6,
+        "method": "login",
+        "account": "user",
+        "passwd": "pw",
+        "format": "sid",
+        "enable_syno_token": "yes",
+        "otp_code": "123456",
+        "enable_device_token": "yes",
+        "device_name": "Home Assistant",
+    }
+    assert client.device_id == "device-1"
+
+    await client.async_login()
+    assert calls(client)[2][1] == {
+        "api": "SYNO.API.Auth",
+        "version": 6,
+        "method": "login",
+        "account": "user",
+        "passwd": "pw",
+        "format": "sid",
+        "enable_syno_token": "yes",
+        "device_name": "Home Assistant",
+        "device_id": "device-1",
+    }
+
+
+async def test_no_syno_token_and_json_parameters() -> None:
+    """Without SynoToken only the session ID is sent; JSON APIs encode values."""
+    api_info = {
+        "success": True,
+        "data": {
+            "SYNO.API.Auth": {"path": "entry.cgi", "minVersion": 1, "maxVersion": 7},
+            "SYNO.DSM.Info": {
+                "path": "entry.cgi",
+                "requestFormat": "JSON",
+                "minVersion": 1,
+                "maxVersion": 2,
+            },
+        },
+    }
+    login = {"success": True, "data": {"sid": "session-1"}}
+    client = make_client(api_info, login, error(106), login, {"success": True})
+    await client._async_call("SYNO.DSM.Info", "getinfo", names=["a"], limit=5)
+    # Encoded once, also when the request is repeated after a new login.
+    for call in (calls(client)[2], calls(client)[4]):
+        assert call[1] == {
+            "api": "SYNO.DSM.Info",
+            "version": 2,
+            "method": "getinfo",
+            "names": '["a"]',
+            "limit": "5",
+            "_sid": "session-1",
+        }
 
 
 async def test_ipv6_host() -> None:
@@ -165,20 +254,32 @@ async def test_ipv6_host() -> None:
 @pytest.mark.parametrize(
     ("code", "expected"),
     [
-        (400, SynoInvalidAuth),
-        (401, SynoInvalidAuth),
-        (407, SynoInvalidAuth),
-        (403, SynoTwoFactorRequired),
-        (406, SynoTwoFactorRequired),
+        (400, "invalid_auth"),
+        (401, "account_disabled"),
+        (402, "permission_denied"),
+        (404, "invalid_otp"),
+        (406, "two_factor_enforced"),
+        (407, "ip_blocked"),
+        (408, "password_expired"),
+        (409, "password_expired"),
+        (410, "password_expired"),
     ],
 )
-async def test_login_errors(code: int, expected: type[Exception]) -> None:
-    """Login error codes become authentication errors."""
+async def test_login_errors(code: int, expected: str) -> None:
+    """The error codes of SYNO.API.Auth become authentication errors."""
     client = make_client(API_INFO, error(code))
-    with pytest.raises(expected) as err:
+    with pytest.raises(SynoInvalidAuth) as err:
         await client.async_login()
-    assert type(err.value) is expected
+    assert type(err.value) is SynoInvalidAuth
+    assert err.value.reason == expected
     assert "pw" not in str(err.value)
+
+
+async def test_login_otp_required() -> None:
+    """Error 403 asks for a 2-factor code."""
+    client = make_client(API_INFO, error(403))
+    with pytest.raises(SynoOtpRequired):
+        await client.async_login()
 
 
 async def test_login_other_error_and_missing_sid() -> None:
@@ -201,6 +302,18 @@ async def test_login_other_error_and_missing_sid() -> None:
             "success": True,
             "data": {
                 "SYNO.API.Auth": {"path": "entry.cgi"},
+                "SYNO.DSM.Info": {"path": "entry.cgi", "maxVersion": 2},
+            },
+        },
+        # The NAS only offers versions newer than the client knows.
+        {
+            "success": True,
+            "data": {
+                "SYNO.API.Auth": {
+                    "path": "entry.cgi",
+                    "minVersion": 8,
+                    "maxVersion": 9,
+                },
                 "SYNO.DSM.Info": {"path": "entry.cgi", "maxVersion": 2},
             },
         },
@@ -228,15 +341,21 @@ async def test_session_expired_logs_in_again() -> None:
     assert calls(client)[-1][1]["_sid"] == "session-2"
 
     # Only once: a second session error is raised.
-    client = make_client(API_INFO, LOGIN, error(119), LOGIN, error(119))
-    with pytest.raises(SynoApiError, match="error code 119"):
+    client = make_client(API_INFO, LOGIN, error(119), LOGIN, error(150))
+    with pytest.raises(SynoApiError, match="error code 150"):
         await client.async_get_system_info()
 
 
 async def test_call_errors() -> None:
     """Missing permission is an authentication error, other codes API errors."""
     client = make_client(API_INFO, LOGIN, error(105))
-    with pytest.raises(SynoInvalidAuth):
+    with pytest.raises(SynoInvalidAuth) as err:
+        await client.async_get_system_info()
+    assert err.value.reason == "permission_denied"
+
+    # "The network connection is unstable or the system is busy."
+    client = make_client(API_INFO, LOGIN, error(117))
+    with pytest.raises(SynoCannotConnect, match="busy"):
         await client.async_get_system_info()
 
     client = make_client(API_INFO, LOGIN, {"success": False})
@@ -297,6 +416,7 @@ async def test_logout() -> None:
         "version": 6,
         "method": "logout",
         "_sid": "session-1",
+        "SynoToken": "token-1",
     }
     await client.async_logout()
     assert len(calls(client)) == 3
@@ -307,3 +427,6 @@ async def test_create_api_client(hass: HomeAssistant) -> None:
     client = async_create_api_client(hass, CONNECTION)
     assert str(client._base_url) == "https://192.168.1.10:5001"
     assert client._verify_ssl is True
+    assert client.device_id is None
+    client = async_create_api_client(hass, {**CONNECTION, "device_id": "device-1"})
+    assert client.device_id == "device-1"

@@ -15,6 +15,14 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
 - Grundgerüst der Integration `syno_extended`: Anbindung eines Synology NAS über die
   DSM Web API (HTTPS, Anmeldung mit Benutzername und Passwort, Sitzung wird
   wiederverwendet und bei Ablauf erneuert).
+- Verbindungsaufbau nach dem „DSM Login Web API Guide“ von Synology: Pfad, Version und
+  Anfrageformat jeder API kommen aus `SYNO.API.Info`, die Anmeldung nutzt `SYNO.API.Auth`
+  Version 6 mit Sitzungs-ID und CSRF-Token (`SynoToken`), und alle dokumentierten
+  Fehlercodes werden unterschieden (z. B. gesperrte IP-Adresse, abgelaufenes Passwort,
+  NAS ausgelastet).
+- Konten mit 2-Faktor-Authentifizierung: Der Bestätigungscode wird einmalig abgefragt,
+  danach meldet sich die Integration mit der Geräte-ID an, die DSM für das vertrauenswürdige
+  Gerät „Home Assistant“ ausstellt.
 
 ### Entitäten
 
@@ -25,7 +33,7 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
 
 - Einrichtung über die Oberfläche (Host, Port, Benutzername, Passwort, SSL-Prüfung), dazu
   *Neu konfigurieren*, erneute Authentifizierung bei ungültigem Passwort und die Option
-  *Abrufintervall*. Konten mit 2-Faktor-Authentifizierung werden nicht unterstützt.
+  *Abrufintervall*.
 
 ### Entwicklung
 

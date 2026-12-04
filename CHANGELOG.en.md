@@ -15,6 +15,14 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 - Skeleton of the integration `syno_extended`: connects a Synology NAS through the
   DSM Web API (HTTPS, login with username and password, the session is
   reused and renewed when it expires).
+- Connection according to Synology's "DSM Login Web API Guide": path, version and
+  request format of every API come from `SYNO.API.Info`, the login uses `SYNO.API.Auth`
+  version 6 with session ID and CSRF token (`SynoToken`), and all documented
+  error codes are told apart (e.g. blocked IP address, expired password,
+  NAS busy).
+- Accounts with 2-factor authentication: the verification code is asked for once,
+  afterwards the integration logs in with the device ID that DSM issues for the trusted
+  device "Home Assistant".
 
 ### Entities
 
@@ -25,7 +33,7 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 
 - Setup in the user interface (host, port, username, password, SSL verification), plus
   *Reconfigure*, re-authentication when the password is invalid and the option
-  *Update interval*. Accounts with 2-factor authentication are not supported.
+  *Update interval*.
 
 ### Development
 

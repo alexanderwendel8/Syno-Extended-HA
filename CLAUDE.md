@@ -5,8 +5,16 @@
   von Synology: `SYNO.API.Info` liefert Pfad und Versionen einer API, `SYNO.API.Auth`
   öffnet eine Sitzung, deren ID (`_sid`) jede weitere Anfrage mitschickt
   (lokal: `docs/synology/text/dsm-login-web-api.md`).
+- Der Verbindungsaufbau folgt dem Guide (Kapitel 2 „API Workflow“, Kapitel 3 „Base API“):
+  `SYNO.API.Info` immer über `entry.cgi`; Pfad, Version und `requestFormat` jeder anderen
+  API von dort, nie fest verdrahten. Anmeldung mit `SYNO.API.Auth` Version 6 (empfohlen),
+  `format=sid` und `enable_syno_token=yes`; `_sid` und `SynoToken` gehen mit jeder Anfrage
+  mit. 2FA: einmalig `otp_code` mit `enable_device_token`, danach `device_id` (im Config
+  Entry gespeichert). Fehlercodes stehen als Tabellen in `api.py` (`AUTH_ERRORS`,
+  `SESSION_ERRORS`, `BUSY_ERRORS`); neue nur aus der Doku ergänzen.
 - Basis-URL: `https://{host}:{port}/webapi/<Pfad>` (Standard-Port 5001). Nur HTTPS, weil
-  das Passwort übertragen wird; Parameter stehen im Request-Body, nicht in der URL.
+  das Passwort übertragen wird. Abweichend von den Beispielen im Guide stehen die Parameter
+  im Request-Body (POST), nicht in der URL; der Guide erlaubt GET und POST.
 - `SYNO.DSM.Info` (Systemdaten) steht in keinem der offiziellen Guides; für solche
   DSM-internen APIs gibt es keine offizielle Dokumentation. Verhalten am echten NAS prüfen
   und im Docstring vermerken, dass die API nicht dokumentiert ist.
@@ -14,7 +22,7 @@
   Jede Client-Methode nennt im Docstring die aufgerufene API und Methode
   (z. B. `SYNO.DSM.Info`, `getinfo`). Neue APIs in `API_VERSIONS` eintragen, damit Pfad
   und Version vom NAS abgefragt werden.
-- Passwort, Benutzername, Host, Sitzungs-ID und Seriennummer nie loggen; in Diagnosedaten
+- Passwort, Benutzername, Host, Sitzungs-ID, SynoToken, Geräte-ID und Seriennummer nie loggen; in Diagnosedaten
   schwärzen. Fehlermeldungen nennen Felder und Fehlercodes, keine Werte.
 - Ein Config Entry je NAS; die Seriennummer ist die Unique ID.
 - Tests: `pytest` (siehe `requirements_test.txt`). Die CI (`.github/workflows/tests.yml`)

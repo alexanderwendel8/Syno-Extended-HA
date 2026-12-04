@@ -14,7 +14,7 @@
         "data_description": {
           "host": "Hostname, IPv4- oder IPv6-Adresse des NAS, ohne https:// (z. B. 192.168.1.10, nas.local oder fd00::1).",
           "port": "Normalerweise 5001 (HTTPS-Port von DSM).",
-          "username": "DSM-Konto ohne 2-Faktor-Authentifizierung; empfohlen ist ein eigenes Konto für Home Assistant.",
+          "username": "DSM-Konto; empfohlen ist ein eigenes Konto für Home Assistant. Bei 2-Faktor-Authentifizierung wird der Code im nächsten Schritt abgefragt.",
           "verify_ssl": "Nur deaktivieren, wenn das NAS ein selbstsigniertes Zertifikat verwendet."
         }
       },
@@ -38,12 +38,24 @@
         "data": {
           "password": "Passwort"
         }
+      },
+      "otp": {
+        "title": "2-Faktor-Authentifizierung",
+        "description": "Das Konto {username} verwendet 2-Faktor-Authentifizierung. Gib einmalig den aktuellen Code ein. DSM merkt sich Home Assistant danach als vertrauenswürdiges Gerät, sodass später kein Code mehr nötig ist.",
+        "data": {
+          "otp_code": "Bestätigungscode"
+        }
       }
     },
     "error": {
       "cannot_connect": "Verbindung fehlgeschlagen",
-      "invalid_auth": "Benutzername oder Passwort ungültig, oder das Konto ist deaktiviert oder gesperrt",
-      "two_factor_required": "Das Konto verwendet 2-Faktor-Authentifizierung; das wird nicht unterstützt. Bitte ein Konto ohne verwenden.",
+      "invalid_auth": "Benutzername oder Passwort ungültig",
+      "account_disabled": "Das Konto ist deaktiviert",
+      "permission_denied": "Das Konto darf sich nicht anmelden oder hat die Berechtigung nicht",
+      "invalid_otp": "Der Bestätigungscode wurde nicht akzeptiert",
+      "two_factor_enforced": "DSM erzwingt für dieses Konto 2-Faktor-Authentifizierung. Bitte zuerst in DSM einrichten und dann erneut versuchen.",
+      "ip_blocked": "DSM hat die IP-Adresse von Home Assistant nach zu vielen fehlgeschlagenen Anmeldungen gesperrt. Die Sperre in DSM aufheben oder warten, bis sie abläuft.",
+      "password_expired": "Das Passwort ist abgelaufen oder muss geändert werden. Bitte zuerst in DSM ändern.",
       "unknown": "Unerwarteter Fehler",
       "invalid_host": "Ungültiger Host. Hostname, IPv4- oder IPv6-Adresse ohne https:// und ohne Pfad eingeben. Ein Port kann im Feld Port stehen oder angehängt werden, z. B. nas.local:5001 oder [fd00::1]:5001."
     },
