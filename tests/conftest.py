@@ -53,6 +53,10 @@ VM_RUNNING = SynoVmGuest(
     vcpu_num=4,
     vram_mb=8192,
     storage_name="VM Storage 1",
+    description="Office PC",
+    vdisk_sizes_mb=(102400, 51200),
+    mac_addresses=("02:11:32:2c:2f:7b", "02:11:32:2c:2f:7c"),
+    network_names=("Default VM Network", "Default VM Network"),
 )
 VM_OFF = SynoVmGuest(id="guest-2", name="Debian", status="shutdown", autorun=0)
 VMM_HOST = SynoVmHost(
@@ -65,7 +69,13 @@ VMM_HOST = SynoVmHost(
     total_ram_mb=16384,
 )
 VMM_STORAGE = SynoVmStorage(
-    id="storage-1", name="VM Storage 1", status="online", size_mb=302227, used_mb=32276
+    id="storage-1",
+    name="VM Storage 1",
+    status="online",
+    size_mb=302227,
+    used_mb=32276,
+    host_name="NAS",
+    volume_path="/volume1",
 )
 
 
@@ -128,6 +138,9 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
         patch.object(
             SynoApiClient, "async_vmm_guest_action", AsyncMock()
         ) as vmm_guest_action,
+        patch.object(
+            SynoApiClient, "async_vmm_set_autorun", AsyncMock()
+        ) as vmm_set_autorun,
     ):
         yield {
             "login": login,
@@ -138,4 +151,5 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
             "vmm_hosts": vmm_hosts,
             "vmm_storages": vmm_storages,
             "vmm_guest_action": vmm_guest_action,
+            "vmm_set_autorun": vmm_set_autorun,
         }

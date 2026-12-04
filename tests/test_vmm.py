@@ -34,6 +34,7 @@ from .conftest import SERIAL, VM_OFF, VM_RUNNING, VMM_HOST, VMM_STORAGE
 STATUS = "sensor.windows_11_status"
 POWER = "switch.windows_11_power"
 FORCE_OFF = "button.windows_11_force_power_off"
+AUTOSTART = "select.windows_11_autostart"
 
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -97,12 +98,24 @@ async def test_virtual_machines(
     assert hass.states.get(STATUS).state == "running"
     assert hass.states.get("sensor.windows_11_virtual_cpus").state == "4"
     assert hass.states.get("sensor.windows_11_memory").state == "8192"
-    assert hass.states.get("sensor.windows_11_autostart").state == "last_state"
+    assert hass.states.get(AUTOSTART).state == "last_state"
+    # Both virtual disks together, shown in GiB.
+    assert hass.states.get("sensor.windows_11_disk_size").state == "150.0"
+    assert hass.states.get("sensor.windows_11_storage").state == "VM Storage 1"
+    assert (
+        hass.states.get("sensor.windows_11_mac_address").state
+        == "02:11:32:2c:2f:7b, 02:11:32:2c:2f:7c"
+    )
+    # Both network cards are in the same network.
+    assert hass.states.get("sensor.windows_11_network").state == "Default VM Network"
+    assert hass.states.get("sensor.windows_11_description").state == "Office PC"
     assert hass.states.get(POWER).state == STATE_ON
     assert hass.states.get(FORCE_OFF) is not None
 
     assert hass.states.get("sensor.debian_status").state == "shutdown"
-    assert hass.states.get("sensor.debian_autostart").state == "off"
+    assert hass.states.get("select.debian_autostart").state == "off"
+    for key in ("disk_size", "storage", "mac_address", "network", "description"):
+        assert hass.states.get(f"sensor.debian_{key}").state == STATE_UNKNOWN
     assert hass.states.get("switch.debian_power").state == STATE_OFF
     # Values the NAS does not report are unknown.
     assert hass.states.get("sensor.debian_memory").state == STATE_UNKNOWN
@@ -116,6 +129,27 @@ async def test_hosts_and_storages(
     assert hass.states.get("sensor.ds920_vmm_host_nas_status").state == "running"
     assert hass.states.get("sensor.ds920_vmm_host_nas_free_memory").state == "6656"
     assert hass.states.get("sensor.ds920_vmm_host_nas_free_cpu_threads").state == "6"
+    states = {
+        key: hass.states.get(f"sensor.ds920_vmm_{key}").state
+        for key in (
+            "host_nas_memory_usage",
+            "host_nas_cpu_threads_usage",
+            "host_nas_total_memory",
+            "host_nas_total_cpu_threads",
+            "storage_vm_storage_1_usage",
+            "storage_vm_storage_1_host",
+            "storage_vm_storage_1_volume",
+        )
+    }
+    assert states == {
+        "host_nas_memory_usage": "59.4",
+        "host_nas_cpu_threads_usage": "25.0",
+        "host_nas_total_memory": "16384",
+        "host_nas_total_cpu_threads": "8",
+        "storage_vm_storage_1_usage": "10.7",
+        "storage_vm_storage_1_host": "NAS",
+        "storage_vm_storage_1_volume": "/volume1",
+    }
     status = hass.states.get("sensor.ds920_vmm_storage_vm_storage_1_status")
     assert status.state == "online"
     used = hass.states.get("sensor.ds920_vmm_storage_vm_storage_1_used")
@@ -132,11 +166,17 @@ async def test_hosts_and_storages(
     assert f"{SERIAL}_vmm_storages_storage-1_size" in unique_ids
 
     # A state the guide does not list is shown as unknown, not as an error.
-    mock_api["vmm_hosts"].return_value = [replace(VMM_HOST, status="new_state")]
+    # A missing host reports neither CPU nor memory: no usage.
+    mock_api["vmm_hosts"].return_value = [
+        replace(VMM_HOST, status="new_state", free_ram_mb=None, total_cpu_threads=None)
+    ]
     # A storage that is gone loses its entities.
     mock_api["vmm_storages"].return_value = []
     await _poll(hass)
     assert hass.states.get("sensor.ds920_vmm_host_nas_status").state == STATE_UNKNOWN
+    for key in ("memory_usage", "cpu_threads_usage"):
+        state = hass.states.get(f"sensor.ds920_vmm_host_nas_{key}").state
+        assert state == STATE_UNKNOWN
     assert hass.states.get("sensor.ds920_vmm_storage_vm_storage_1_status") is None
     assert registry.async_get("sensor.ds920_vmm_storage_vm_storage_1_status") is None
 
@@ -173,6 +213,41 @@ async def test_power_switch_and_button(
         "button", "press", {"entity_id": FORCE_OFF}, blocking=True
     )
     mock_api["vmm_guest_action"].assert_awaited_with("guest-1", "poweroff")
+
+
+async def test_autostart_select(
+    hass: HomeAssistant, vmm_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
+) -> None:
+    """The autostart setting can be changed."""
+    await _setup(hass, vmm_entry)
+    state = hass.states.get(AUTOSTART)
+    assert state.attributes["options"] == ["off", "last_state", "on"]
+
+    mock_api["vmm_guests"].return_value = [replace(VM_RUNNING, autorun=2), VM_OFF]
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": AUTOSTART, "option": "on"},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    mock_api["vmm_set_autorun"].assert_awaited_once_with("guest-1", 2)
+    assert hass.states.get(AUTOSTART).state == "on"
+
+    mock_api["vmm_set_autorun"].side_effect = SynoVmmError(402)
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {"entity_id": AUTOSTART, "option": "off"},
+            blocking=True,
+        )
+    assert err.value.translation_key == "vmm_unknown"
+
+    # A value the guide does not list is shown as unknown.
+    mock_api["vmm_guests"].return_value = [replace(VM_RUNNING, autorun=7), VM_OFF]
+    await _poll(hass)
+    assert hass.states.get(AUTOSTART).state == STATE_UNKNOWN
 
 
 @pytest.mark.parametrize(

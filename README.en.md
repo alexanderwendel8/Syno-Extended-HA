@@ -16,8 +16,8 @@ Assistant user interface.
 - The **NAS as a device** with model, serial number and DSM version
 - The sensors **Temperature**, **Installed memory** and **DSM version**
 - **Virtual Machine Manager** (selectable): every virtual machine as a device with status,
-  a switch to power it on and off and the button *Force power off*, plus hosts and
-  storages of the cluster
+  a switch to power it on and off, the button *Force power off* and the select
+  *Autostart*, plus hosts and storages of the cluster with their usage
 
 ## Tested devices
 
@@ -104,7 +104,12 @@ Every virtual machine is a device of its own below the NAS:
 | Force power off | Button | powers off immediately, like pulling the plug; unsaved data is lost |
 | Virtual CPUs | Sensor (diagnostic) | count |
 | Memory | Sensor (diagnostic) | in MiB |
-| Autostart | Sensor (diagnostic) | Off, Last state or On |
+| Autostart | Select (configuration) | Off, Last state or On; changes the setting in Virtual Machine Manager |
+| Disk size | Sensor (diagnostic) | all virtual disks together, shown in GiB |
+| Storage | Sensor (diagnostic) | name of the VMM storage |
+| MAC address | Sensor (diagnostic) | separated by commas for several network cards |
+| Network | Sensor (diagnostic) | network group(s) of the network cards |
+| Description | Sensor (diagnostic) | description from Virtual Machine Manager |
 
 Hosts and storages of the cluster are sensors of the NAS device; the name of the host or
 storage is part of the entity name:
@@ -114,9 +119,16 @@ storage is part of the entity name:
 | VMM host *name* status | Sensor | Running, Inaccessible, Network warning, Control unavailable |
 | VMM host *name* free memory | Sensor | in MiB |
 | VMM host *name* free CPU threads | Sensor | count |
+| VMM host *name* memory usage | Sensor | in %, calculated from free and total |
+| VMM host *name* CPU threads usage | Sensor | in %, share of the threads taken by virtual machines |
+| VMM host *name* total memory | Sensor (diagnostic) | in MiB |
+| VMM host *name* total CPU threads | Sensor (diagnostic) | count |
 | VMM storage *name* status | Sensor | e.g. Online, Degraded, Full |
 | VMM storage *name* used | Sensor | shown in GiB |
 | VMM storage *name* size | Sensor (diagnostic) | shown in GiB |
+| VMM storage *name* usage | Sensor | in %, calculated from used and size |
+| VMM storage *name* host | Sensor (diagnostic) | host the storage resides on |
+| VMM storage *name* volume | Sensor (diagnostic) | e.g. `/volume1` |
 
 New virtual machines, hosts and storages show up by themselves with the next update.
 If a virtual machine is deleted in Virtual Machine Manager, its device disappears

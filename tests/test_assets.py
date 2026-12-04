@@ -6,6 +6,7 @@ from pathlib import Path
 from PIL import Image
 
 from custom_components.syno_extended.api import (
+    VMM_AUTORUN,
     VMM_ERRORS,
     VMM_GUEST_STATES,
     VMM_HOST_STATES,
@@ -13,9 +14,9 @@ from custom_components.syno_extended.api import (
 )
 from custom_components.syno_extended.button import VM_FORCE_POWER_OFF
 from custom_components.syno_extended.const import API_GROUPS
+from custom_components.syno_extended.select import VM_AUTOSTART
 from custom_components.syno_extended.sensor import (
     SYSTEM_SENSORS,
-    VM_AUTOSTART,
     VM_SENSORS,
     VMM_HOST_SENSORS,
     VMM_STORAGE_SENSORS,
@@ -71,14 +72,17 @@ def test_vmm_translations() -> None:
     icons = json.loads((COMPONENT / "icons.json").read_text())["entity"]
     assert icons["switch"][VM_POWER.translation_key]["default"].startswith("mdi:")
     assert icons["button"][VM_FORCE_POWER_OFF.translation_key]["default"]
+    assert icons["select"][VM_AUTOSTART.translation_key]["default"]
     for language in LANGUAGES:
         strings = json.loads((COMPONENT / language).read_text(encoding="utf-8"))
         entity = strings["entity"]
         assert entity["switch"][VM_POWER.translation_key]["name"]
         assert entity["button"][VM_FORCE_POWER_OFF.translation_key]["name"]
+        select = entity["select"][VM_AUTOSTART.translation_key]
+        assert select["name"]
+        assert set(select["state"]) == set(VMM_AUTORUN.values())
         for key, states in (
             ("vm_status", VMM_GUEST_STATES),
-            ("vm_autostart", VM_AUTOSTART.values()),
             ("vmm_host_status", VMM_HOST_STATES),
             ("vmm_storage_status", VMM_STORAGE_STATES),
         ):

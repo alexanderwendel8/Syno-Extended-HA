@@ -354,7 +354,11 @@ GUEST = {
     "storage_name": "Synology - VM Storage 1",
     "vcpu_num": 1,
     "vdisks": [{"controller": 1, "unmap": False, "vdisk_id": "x", "vdisk_size": 10240}],
-    "vnics": [],
+    # The second network card cannot be read and is skipped.
+    "vnics": [
+        {"mac": "02:11:32:21:f2:1b", "model": 1, "network_name": "Default VM Network"},
+        "nonsense",
+    ],
     "vram_size": 1024,
 }
 HOST = {
@@ -401,6 +405,10 @@ async def test_vmm_lists() -> None:
             vcpu_num=1,
             vram_mb=1024,
             storage_name="Synology - VM Storage 1",
+            description="",
+            vdisk_sizes_mb=(10240,),
+            mac_addresses=("02:11:32:21:f2:1b",),
+            network_names=("Default VM Network",),
         )
     ]
     hosts = await client.async_get_vmm_hosts()
@@ -421,6 +429,8 @@ async def test_vmm_lists() -> None:
             status="online",
             size_mb=302227,
             used_mb=32276,
+            host_name="Synology",
+            volume_path="/volume1",
         )
     ]
     assert [(call[1]["api"], call[1]["method"]) for call in calls(client)[2:]] == [
@@ -458,6 +468,26 @@ async def test_vmm_guest_action() -> None:
     assert (err.value.code, err.value.reason) == (1, "unknown")
     with pytest.raises(ValueError):
         await client.async_vmm_guest_action("guest-1", "delete")
+
+
+async def test_vmm_set_autorun() -> None:
+    """The autostart setting is changed with the method set."""
+    client = make_client(VMM_API_INFO, LOGIN, {"success": True}, error(402))
+    await client.async_vmm_set_autorun("guest-1", 2)
+    assert calls(client)[-1][1] == {
+        "api": "SYNO.Virtualization.API.Guest",
+        "version": 1,
+        "method": "set",
+        "guest_id": "guest-1",
+        "autorun": 2,
+        "_sid": "session-1",
+        "SynoToken": "token-1",
+    }
+    with pytest.raises(SynoVmmError) as err:
+        await client.async_vmm_set_autorun("guest-1", 0)
+    assert err.value.code == 402
+    with pytest.raises(ValueError):
+        await client.async_vmm_set_autorun("guest-1", 3)
 
 
 async def test_session_expired_logs_in_again() -> None:

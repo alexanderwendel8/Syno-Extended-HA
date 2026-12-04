@@ -16,8 +16,8 @@ Custom Integration für Home Assistant, die ein Synology NAS über die
 - Das **NAS als Gerät** mit Modell, Seriennummer und DSM-Version
 - Die Sensoren **Temperatur**, **Installierter Arbeitsspeicher** und **DSM-Version**
 - **Virtual Machine Manager** (wählbar): jede virtuelle Maschine als Gerät mit Status,
-  Schalter zum Ein- und Ausschalten und Knopf *Ausschalten erzwingen*, dazu Hosts und
-  Speicher des Clusters
+  Schalter zum Ein- und Ausschalten, Knopf *Ausschalten erzwingen* und Auswahl
+  *Autostart*, dazu Hosts und Speicher des Clusters mit Auslastung
 
 ## Getestete Geräte
 
@@ -105,7 +105,12 @@ Jede virtuelle Maschine ist ein eigenes Gerät unterhalb des NAS:
 | Ausschalten erzwingen | Knopf | schaltet sofort aus, wie Stecker ziehen; ungespeicherte Daten gehen verloren |
 | Virtuelle CPUs | Sensor (Diagnose) | Anzahl |
 | Arbeitsspeicher | Sensor (Diagnose) | in MiB |
-| Autostart | Sensor (Diagnose) | Aus, Letzter Zustand oder Ein |
+| Autostart | Auswahl (Konfiguration) | Aus, Letzter Zustand oder Ein; ändert die Einstellung in Virtual Machine Manager |
+| Laufwerksgröße | Sensor (Diagnose) | alle virtuellen Laufwerke zusammen, Anzeige in GiB |
+| Speicherort | Sensor (Diagnose) | Name des VMM-Speichers |
+| MAC-Adresse | Sensor (Diagnose) | bei mehreren Netzwerkkarten durch Komma getrennt |
+| Netzwerk | Sensor (Diagnose) | Netzwerkgruppe(n) der Netzwerkkarten |
+| Beschreibung | Sensor (Diagnose) | Beschreibung aus Virtual Machine Manager |
 
 Hosts und Speicher des Clusters sind Sensoren am NAS-Gerät; der Name des Hosts bzw.
 Speichers steht im Entitätsnamen:
@@ -115,9 +120,16 @@ Speichers steht im Entitätsnamen:
 | VMM-Host *Name* Status | Sensor | Läuft, Nicht erreichbar, Netzwerkwarnung, Steuerung nicht verfügbar |
 | VMM-Host *Name* freier Arbeitsspeicher | Sensor | in MiB |
 | VMM-Host *Name* freie CPU-Threads | Sensor | Anzahl |
+| VMM-Host *Name* Arbeitsspeicher-Auslastung | Sensor | in %, berechnet aus frei und gesamt |
+| VMM-Host *Name* CPU-Threads-Auslastung | Sensor | in %, Anteil der von virtuellen Maschinen belegten Threads |
+| VMM-Host *Name* Arbeitsspeicher gesamt | Sensor (Diagnose) | in MiB |
+| VMM-Host *Name* CPU-Threads gesamt | Sensor (Diagnose) | Anzahl |
 | VMM-Speicher *Name* Status | Sensor | z. B. Online, Beeinträchtigt, Voll |
 | VMM-Speicher *Name* belegt | Sensor | Anzeige in GiB |
 | VMM-Speicher *Name* Größe | Sensor (Diagnose) | Anzeige in GiB |
+| VMM-Speicher *Name* Belegung | Sensor | in %, berechnet aus belegt und Größe |
+| VMM-Speicher *Name* Host | Sensor (Diagnose) | Host, auf dem der Speicher liegt |
+| VMM-Speicher *Name* Volume | Sensor (Diagnose) | z. B. `/volume1` |
 
 Neue virtuelle Maschinen, Hosts und Speicher erscheinen beim nächsten Abruf von selbst.
 Wird eine virtuelle Maschine in Virtual Machine Manager gelöscht, verschwindet ihr Gerät

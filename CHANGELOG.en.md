@@ -29,12 +29,19 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 - The NAS as a device with model, serial number and DSM version, and the sensors
   **Temperature**, **Installed memory** and **DSM version**.
 - API group **Virtual Machine Manager**: every virtual machine as a device below the NAS
-  with the sensors **Status**, **Virtual CPUs**, **Memory** and **Autostart**, the
+  with the sensors **Status**, **Virtual CPUs** and **Memory**, the
   switch **Power** (power on or shut down) and the button **Force power
   off**. This is the first write access of the integration to the NAS. **So far only checked
   with automated tests;** try it on a non-critical virtual machine first.
 - Virtual Machine Manager: per host the sensors **status**, **free memory** and
   **free CPU threads**, per storage **status**, **used** and **size**, each on the NAS device.
+- Virtual Machine Manager: select **Autostart** per virtual machine (Off, Last state,
+  On); it changes the setting in Virtual Machine Manager.
+- Virtual Machine Manager: more diagnostic sensors per virtual machine (**Disk size**,
+  **Storage**, **MAC address**, **Network**, **Description**), per host (**total
+  memory**, **total CPU threads**) and per storage (**host**, **volume**).
+- Virtual Machine Manager: usage in percent per host (**memory usage**,
+  **CPU threads usage**) and per storage (**usage**).
 
 ### Setup
 

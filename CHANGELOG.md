@@ -29,12 +29,19 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
 - Das NAS als Gerät mit Modell, Seriennummer und DSM-Version sowie die Sensoren
   **Temperatur**, **Installierter Arbeitsspeicher** und **DSM-Version**.
 - API-Gruppe **Virtual Machine Manager**: jede virtuelle Maschine als Gerät unterhalb des NAS
-  mit den Sensoren **Status**, **Virtuelle CPUs**, **Arbeitsspeicher** und **Autostart**, dem
+  mit den Sensoren **Status**, **Virtuelle CPUs** und **Arbeitsspeicher**, dem
   Schalter **Eingeschaltet** (einschalten bzw. herunterfahren) und dem Knopf **Ausschalten
   erzwingen**. Das ist der erste Schreibzugriff der Integration auf das NAS. **Bisher nur mit
   automatischen Tests geprüft;** zuerst an einer unkritischen virtuellen Maschine ausprobieren.
 - Virtual Machine Manager: je Host die Sensoren **Status**, **freier Arbeitsspeicher** und
   **freie CPU-Threads**, je Speicher **Status**, **belegt** und **Größe**, jeweils am NAS-Gerät.
+- Virtual Machine Manager: Auswahl **Autostart** je virtueller Maschine (Aus, Letzter Zustand,
+  Ein); sie ändert die Einstellung in Virtual Machine Manager.
+- Virtual Machine Manager: weitere Diagnosesensoren je virtueller Maschine (**Laufwerksgröße**,
+  **Speicherort**, **MAC-Adresse**, **Netzwerk**, **Beschreibung**), je Host (**Arbeitsspeicher
+  gesamt**, **CPU-Threads gesamt**) und je Speicher (**Host**, **Volume**).
+- Virtual Machine Manager: Auslastung in Prozent je Host (**Arbeitsspeicher-Auslastung**,
+  **CPU-Threads-Auslastung**) und je Speicher (**Belegung**).
 
 ### Einrichtung
 

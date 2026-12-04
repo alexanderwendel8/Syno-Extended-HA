@@ -119,14 +119,6 @@
       "vm_memory": {
         "name": "Arbeitsspeicher"
       },
-      "vm_autostart": {
-        "name": "Autostart",
-        "state": {
-          "off": "Aus",
-          "last_state": "Letzter Zustand",
-          "on": "Ein"
-        }
-      },
       "vmm_host_status": {
         "name": "VMM-Host {name} Status",
         "state": {
@@ -159,6 +151,42 @@
       },
       "vmm_storage_size": {
         "name": "VMM-Speicher {name} Größe"
+      },
+      "vm_disk_size": {
+        "name": "Laufwerksgröße"
+      },
+      "vm_storage": {
+        "name": "Speicherort"
+      },
+      "vm_mac_address": {
+        "name": "MAC-Adresse"
+      },
+      "vm_network": {
+        "name": "Netzwerk"
+      },
+      "vm_description": {
+        "name": "Beschreibung"
+      },
+      "vmm_host_memory_usage": {
+        "name": "VMM-Host {name} Arbeitsspeicher-Auslastung"
+      },
+      "vmm_host_cpu_threads_usage": {
+        "name": "VMM-Host {name} CPU-Threads-Auslastung"
+      },
+      "vmm_host_total_memory": {
+        "name": "VMM-Host {name} Arbeitsspeicher gesamt"
+      },
+      "vmm_host_total_cpu_threads": {
+        "name": "VMM-Host {name} CPU-Threads gesamt"
+      },
+      "vmm_storage_usage": {
+        "name": "VMM-Speicher {name} Belegung"
+      },
+      "vmm_storage_host": {
+        "name": "VMM-Speicher {name} Host"
+      },
+      "vmm_storage_volume": {
+        "name": "VMM-Speicher {name} Volume"
       }
     },
     "switch": {
@@ -169,6 +197,16 @@
     "button": {
       "vm_force_power_off": {
         "name": "Ausschalten erzwingen"
+      }
+    },
+    "select": {
+      "vm_autostart": {
+        "name": "Autostart",
+        "state": {
+          "off": "Aus",
+          "last_state": "Letzter Zustand",
+          "on": "Ein"
+        }
       }
     }
   },

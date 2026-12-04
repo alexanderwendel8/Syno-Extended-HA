@@ -119,14 +119,6 @@
       "vm_memory": {
         "name": "Memory"
       },
-      "vm_autostart": {
-        "name": "Autostart",
-        "state": {
-          "off": "Off",
-          "last_state": "Last state",
-          "on": "On"
-        }
-      },
       "vmm_host_status": {
         "name": "VMM host {name} status",
         "state": {
@@ -159,6 +151,42 @@
       },
       "vmm_storage_size": {
         "name": "VMM storage {name} size"
+      },
+      "vm_disk_size": {
+        "name": "Disk size"
+      },
+      "vm_storage": {
+        "name": "Storage"
+      },
+      "vm_mac_address": {
+        "name": "MAC address"
+      },
+      "vm_network": {
+        "name": "Network"
+      },
+      "vm_description": {
+        "name": "Description"
+      },
+      "vmm_host_memory_usage": {
+        "name": "VMM host {name} memory usage"
+      },
+      "vmm_host_cpu_threads_usage": {
+        "name": "VMM host {name} CPU threads usage"
+      },
+      "vmm_host_total_memory": {
+        "name": "VMM host {name} total memory"
+      },
+      "vmm_host_total_cpu_threads": {
+        "name": "VMM host {name} total CPU threads"
+      },
+      "vmm_storage_usage": {
+        "name": "VMM storage {name} usage"
+      },
+      "vmm_storage_host": {
+        "name": "VMM storage {name} host"
+      },
+      "vmm_storage_volume": {
+        "name": "VMM storage {name} volume"
       }
     },
     "switch": {
@@ -169,6 +197,16 @@
     "button": {
       "vm_force_power_off": {
         "name": "Force power off"
+      }
+    },
+    "select": {
+      "vm_autostart": {
+        "name": "Autostart",
+        "state": {
+          "off": "Off",
+          "last_state": "Last state",
+          "on": "On"
+        }
       }
     }
   },

@@ -133,6 +133,8 @@ VMM_STORAGE_STATES = (
     "provision_warning",
 )
 VMM_GUEST_ACTIONS = ("poweron", "shutdown", "poweroff")
+# <guest>.autorun -> name of the setting.
+VMM_AUTORUN = {0: "off", 1: "last_state", 2: "on"}
 VMM_ERRORS = {
     500: "cluster_unavailable",  # The cluster is frozen.
     600: "cluster_unavailable",  # The cluster is not ready.
@@ -238,6 +240,16 @@ class SynoSystemInfo:
         )
 
 
+def _values[T](entries: list[Any] | None, key: str, expected: type[T]) -> tuple[T, ...]:
+    """Return a field of every object of a list; unreadable ones are skipped."""
+    return tuple(
+        value
+        for entry in entries or ()
+        if isinstance(entry, Mapping)
+        and (value := _field(entry, key, expected)) is not None
+    )
+
+
 def _vmm_object(data: Any, id_key: str, name_key: str) -> tuple[str, str, str]:
     """Return (id, name, status) of a Virtual Machine Manager object."""
     if not isinstance(data, Mapping):
@@ -261,6 +273,12 @@ class SynoVmGuest:
     vcpu_num: int | None = None
     vram_mb: int | None = None
     storage_name: str | None = None
+    description: str | None = None
+    # Sizes of the virtual disks in MB, None if the list is missing.
+    vdisk_sizes_mb: tuple[int, ...] | None = None
+    # MAC addresses and network groups of the virtual network cards.
+    mac_addresses: tuple[str, ...] = ()
+    network_names: tuple[str, ...] = ()
 
     @classmethod
     def from_api(cls, data: Any) -> SynoVmGuest:
@@ -274,6 +292,14 @@ class SynoVmGuest:
             vcpu_num=_field(data, "vcpu_num", int),
             vram_mb=_field(data, "vram_size", int),
             storage_name=_field(data, "storage_name", str),
+            description=_field(data, "description", str),
+            vdisk_sizes_mb=(
+                None
+                if (vdisks := _field(data, "vdisks", list)) is None
+                else _values(vdisks, "vdisk_size", int)
+            ),
+            mac_addresses=_values(_field(data, "vnics", list), "mac", str),
+            network_names=_values(_field(data, "vnics", list), "network_name", str),
         )
 
 
@@ -321,6 +347,8 @@ class SynoVmStorage:
     status: str
     size_mb: int | None = None
     used_mb: int | None = None
+    host_name: str | None = None
+    volume_path: str | None = None
 
     @classmethod
     def from_api(cls, data: Any) -> SynoVmStorage:
@@ -332,6 +360,8 @@ class SynoVmStorage:
             status=status,
             size_mb=_field(data, "size", int),
             used_mb=_field(data, "used", int),
+            host_name=_field(data, "host_name", str),
+            volume_path=_field(data, "volume_path", str),
         )
 
 
@@ -633,6 +663,21 @@ class SynoApiClient:
             raise ValueError(f"unknown action {action}")
         try:
             await self._async_call(API_VMM_GUEST_ACTION, action, guest_id=guest_id)
+        except SynoErrorCode as err:
+            raise SynoVmmError(err.code) from err
+
+    async def async_vmm_set_autorun(self, guest_id: str, autorun: int) -> None:
+        """Set whether a virtual machine starts with the host.
+
+        ``SYNO.Virtualization.API.Guest``, method ``set``, parameter
+        ``autorun`` (0: off, 1: last state, 2: on).
+        """
+        if autorun not in VMM_AUTORUN:
+            raise ValueError(f"unknown autorun value {autorun}")
+        try:
+            await self._async_call(
+                API_VMM_GUEST, "set", guest_id=guest_id, autorun=autorun
+            )
         except SynoErrorCode as err:
             raise SynoVmmError(err.code) from err
 

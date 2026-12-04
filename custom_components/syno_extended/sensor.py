@@ -11,7 +11,12 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory, UnitOfInformation, UnitOfTemperature
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfInformation,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -68,8 +73,19 @@ SYSTEM_SENSORS: tuple[SynoSystemSensorDescription, ...] = (
 )
 
 
-# Values of <guest>.autorun (Virtual Machine Manager API Guide).
-VM_AUTOSTART = {0: "off", 1: "last_state", 2: "on"}
+def _percent_used(free: int | None, total: int | None) -> float | None:
+    """Return the used share of a resource in percent."""
+    if free is None or not total:
+        return None
+    return round((total - free) / total * 100, 1)
+
+
+def _text(values: tuple[str, ...]) -> str | None:
+    """Return several values as one state, None if there are none.
+
+    A state is limited to 255 characters.
+    """
+    return ", ".join(dict.fromkeys(values))[:255] or None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -83,14 +99,14 @@ class SynoVmSensorDescription(SensorEntityDescription):
 class SynoVmHostSensorDescription(SensorEntityDescription):
     """Describes a sensor of a Virtual Machine Manager host."""
 
-    value_fn: Callable[[SynoVmHost], int | str | None]
+    value_fn: Callable[[SynoVmHost], float | str | None]
 
 
 @dataclass(frozen=True, kw_only=True)
 class SynoVmStorageSensorDescription(SensorEntityDescription):
     """Describes a sensor of a Virtual Machine Manager storage."""
 
-    value_fn: Callable[[SynoVmStorage], int | str | None]
+    value_fn: Callable[[SynoVmStorage], float | str | None]
 
 
 VM_SENSORS: tuple[SynoVmSensorDescription, ...] = (
@@ -116,12 +132,42 @@ VM_SENSORS: tuple[SynoVmSensorDescription, ...] = (
         value_fn=lambda guest: guest.vram_mb,
     ),
     SynoVmSensorDescription(
-        key="autostart",
-        translation_key="vm_autostart",
-        device_class=SensorDeviceClass.ENUM,
-        options=list(VM_AUTOSTART.values()),
+        key="disk_size",
+        translation_key="vm_disk_size",
+        device_class=SensorDeviceClass.DATA_SIZE,
+        native_unit_of_measurement=UnitOfInformation.MEBIBYTES,
+        suggested_unit_of_measurement=UnitOfInformation.GIBIBYTES,
+        suggested_display_precision=1,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda guest: VM_AUTOSTART.get(guest.autorun),
+        # All virtual disks of the machine together.
+        value_fn=lambda guest: (
+            None if guest.vdisk_sizes_mb is None else sum(guest.vdisk_sizes_mb)
+        ),
+    ),
+    SynoVmSensorDescription(
+        key="storage",
+        translation_key="vm_storage",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda guest: guest.storage_name,
+    ),
+    SynoVmSensorDescription(
+        key="mac_address",
+        translation_key="vm_mac_address",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        # One per virtual network card.
+        value_fn=lambda guest: _text(guest.mac_addresses),
+    ),
+    SynoVmSensorDescription(
+        key="network",
+        translation_key="vm_network",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda guest: _text(guest.network_names),
+    ),
+    SynoVmSensorDescription(
+        key="description",
+        translation_key="vm_description",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda guest: _text((guest.description or "",)),
     ),
 )
 
@@ -146,6 +192,36 @@ VMM_HOST_SENSORS: tuple[SynoVmHostSensorDescription, ...] = (
         translation_key="vmm_host_free_cpu_threads",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda host: host.free_cpu_threads,
+    ),
+    SynoVmHostSensorDescription(
+        key="memory_usage",
+        translation_key="vmm_host_memory_usage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda host: _percent_used(host.free_ram_mb, host.total_ram_mb),
+    ),
+    SynoVmHostSensorDescription(
+        key="cpu_threads_usage",
+        translation_key="vmm_host_cpu_threads_usage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda host: _percent_used(
+            host.free_cpu_threads, host.total_cpu_threads
+        ),
+    ),
+    SynoVmHostSensorDescription(
+        key="total_memory",
+        translation_key="vmm_host_total_memory",
+        device_class=SensorDeviceClass.DATA_SIZE,
+        native_unit_of_measurement=UnitOfInformation.MEBIBYTES,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda host: host.total_ram_mb,
+    ),
+    SynoVmHostSensorDescription(
+        key="total_cpu_threads",
+        translation_key="vmm_host_total_cpu_threads",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda host: host.total_cpu_threads,
     ),
 )
 
@@ -177,10 +253,35 @@ VMM_STORAGE_SENSORS: tuple[SynoVmStorageSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda storage: storage.size_mb,
     ),
+    SynoVmStorageSensorDescription(
+        key="usage",
+        translation_key="vmm_storage_usage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda storage: (
+            None
+            if storage.used_mb is None or not storage.size_mb
+            else round(storage.used_mb / storage.size_mb * 100, 1)
+        ),
+    ),
+    SynoVmStorageSensorDescription(
+        key="host",
+        translation_key="vmm_storage_host",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda storage: storage.host_name,
+    ),
+    SynoVmStorageSensorDescription(
+        key="volume",
+        translation_key="vmm_storage_volume",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda storage: storage.volume_path,
+    ),
 )
 
 
-def _enum_value(description: SensorEntityDescription, value: int | str | None):
+def _enum_value[T: (float, str, None)](
+    description: SensorEntityDescription, value: T
+) -> T | None:
     """Return the value; a state the guide does not list is unknown."""
     if description.options is not None and value not in description.options:
         return None
@@ -268,7 +369,7 @@ class SynoVmmObjectSensor(SynoVmmObjectEntity, SensorEntity):
     entity_description: SynoVmHostSensorDescription | SynoVmStorageSensorDescription
 
     @property
-    def native_value(self) -> int | str | None:
+    def native_value(self) -> float | str | None:
         """Return the value from the latest update."""
         if (item := self.item) is None:
             return None

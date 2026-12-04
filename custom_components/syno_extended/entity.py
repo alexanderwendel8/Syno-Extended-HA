@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable
 import inspect
 
 from homeassistant.core import callback
@@ -115,9 +115,15 @@ class SynoVmEntity(CoordinatorEntity[SynoVmmCoordinator]):
 
     async def _async_guest_action(self, action: str) -> None:
         """Run an action of the machine and fetch its new state."""
+        await self._async_change(
+            self.coordinator.client.async_vmm_guest_action(self._guest_id, action)
+        )
+
+    async def _async_change(self, request: Awaitable[None]) -> None:
+        """Send a change of the machine and fetch its new state."""
         name = guest.name if (guest := self.guest) else self._guest_id
         try:
-            await self.coordinator.client.async_vmm_guest_action(self._guest_id, action)
+            await request
         except SynoVmmError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
