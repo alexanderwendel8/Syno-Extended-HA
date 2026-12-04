@@ -64,6 +64,9 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
   (on a real NAS: error code 402) also blocked hosts and storages. The lists are now
   fetched one after the other instead of at the same time; which list fails with which
   error code is written once as a warning to the log and to the diagnostics.
+- Virtual Machine Manager: if the NAS refuses all three lists, the warning was written to
+  the log again at every update (three times per minute). It now appears once, until the
+  list works again.
 - Fixed the warning of Home Assistant 2026.12 about the deprecated unpacking of
   `DeviceInfo` when the NAS device is created.
 

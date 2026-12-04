@@ -66,6 +66,9 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
   Die Listen werden jetzt nacheinander statt gleichzeitig abgerufen; welche Liste mit
   welchem Fehlercode scheitert, steht einmalig als Warnung im Protokoll und in den
   Diagnosedaten.
+- Virtual Machine Manager: Lehnt das NAS alle drei Listen ab, stand die Warnung dazu bei
+  jedem Abruf erneut im Protokoll (dreimal je Minute). Sie erscheint jetzt einmal, bis die
+  Liste wieder funktioniert.
 - Warnung von Home Assistant 2026.12 zum veralteten Entpacken von `DeviceInfo` beim
   Anlegen des NAS-Geräts behoben.
 

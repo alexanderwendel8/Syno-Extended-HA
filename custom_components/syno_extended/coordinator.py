@@ -109,6 +109,9 @@ class SynoVmmCoordinator(DataUpdateCoordinator[SynoVmmData]):
         self.serial = serial
         # Registry ID of the NAS device, parent of the virtual machines.
         self.nas_device_id = nas_device_id
+        # Lists whose failure is already in the log, so that it is logged once
+        # and not at every update.
+        self._reported: set[str] = set()
 
     async def _async_update_data(self) -> SynoVmmData:
         """Fetch virtual machines, hosts and storages, one after the other.
@@ -124,18 +127,21 @@ class SynoVmmCoordinator(DataUpdateCoordinator[SynoVmmData]):
             kind: str, request: Awaitable[list[T]]
         ) -> dict[str, T]:
             try:
-                return {item.id: item for item in await request}
+                items = {item.id: item for item in await request}
             except SynoInvalidAuth as err:
                 raise ConfigEntryAuthFailed(str(err)) from err
             except SynoCannotConnect as err:
                 raise UpdateFailed(str(err)) from err
             except SynoApiError as err:
                 failed[kind] = str(err)
-                if previous is None or kind not in previous.failed:
+                if kind not in self._reported:
+                    self._reported.add(kind)
                     _LOGGER.warning(
                         "Virtual Machine Manager: list of %s failed: %s", kind, err
                     )
                 return getattr(previous, kind) if previous else {}
+            self._reported.discard(kind)
+            return items
 
         data = SynoVmmData(
             guests=await fetch("guests", self.client.async_get_vmm_guests()),

@@ -349,10 +349,16 @@ async def test_update_errors(
     # All three lists refused: the update fails.
     for key in ("vmm_guests", "vmm_hosts", "vmm_storages"):
         mock_api[key].side_effect = SynoApiError("failed")
+    caplog.clear()
     await _poll(hass)
     assert hass.states.get(STATUS).state == STATE_UNAVAILABLE
     diagnostics = await async_get_config_entry_diagnostics(hass, vmm_entry)
     assert diagnostics["vmm_coordinator"]["last_update_success"] is False
+    assert caplog.text.count("list of hosts failed") == 1
+    # Also logged once if every update fails completely.
+    caplog.clear()
+    await _poll(hass)
+    assert "list of" not in caplog.text
     for key in ("vmm_hosts", "vmm_storages"):
         mock_api[key].side_effect = None
 
