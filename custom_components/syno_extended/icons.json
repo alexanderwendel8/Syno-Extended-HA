@@ -1,0 +1,12 @@
+{
+  "entity": {
+    "sensor": {
+      "memory": {
+        "default": "mdi:memory"
+      },
+      "dsm_version": {
+        "default": "mdi:nas"
+      }
+    }
+  }
+}

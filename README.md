@@ -1,1 +1,178 @@
-# Syno-Extended-HA
+# Syno Extended für Home Assistant
+
+**Sprache:** Deutsch · [English](README.en.md)
+
+[![Tests](https://github.com/alexanderwendel8/Syno-Extended-HA/actions/workflows/tests.yml/badge.svg)](https://github.com/alexanderwendel8/Syno-Extended-HA/actions/workflows/tests.yml) [![Validate](https://github.com/alexanderwendel8/Syno-Extended-HA/actions/workflows/validate.yml/badge.svg)](https://github.com/alexanderwendel8/Syno-Extended-HA/actions/workflows/validate.yml)
+
+Custom Integration für Home Assistant, die ein Synology NAS über die
+**DSM Web API** anbindet. Einrichtung und Konfiguration erfolgen vollständig
+über die Oberfläche von Home Assistant.
+
+> **Status:** Grundgerüst, noch kein Release. Die Integration ist bisher **nur mit
+> automatischen Tests geprüft, nicht an einem echten Synology NAS**
+> (siehe [Getestete Geräte](#getestete-geräte)).
+
+**Was die Integration bisher bietet:**
+- Das **NAS als Gerät** mit Modell, Seriennummer und DSM-Version
+- Die Sensoren **Temperatur**, **Installierter Arbeitsspeicher** und **DSM-Version**
+
+## Getestete Geräte
+
+Bisher an keinem echten NAS getestet. Die automatischen Tests laufen mit:
+
+| Umgebung | Version |
+|---|---|
+| Home Assistant | 2026.10.4 (nur automatische Tests) |
+| Syno Extended | 0.0.0 (Grundgerüst) |
+
+## Voraussetzungen
+
+- Home Assistant 2025.8.0 oder neuer
+- Synology NAS mit DSM 7, über **HTTPS** erreichbar (Standard-Port 5001).
+  HTTP wird nicht unterstützt, weil das Passwort übertragen wird.
+- Ein DSM-Konto **ohne 2-Faktor-Authentifizierung**; empfohlen ist ein eigenes
+  Konto für Home Assistant.
+
+## Installation
+
+1. Im Marketplace bzw. in HACS dieses Repository als benutzerdefiniertes Repository
+   vom Typ *Integration* hinzufügen: `https://github.com/alexanderwendel8/Syno-Extended-HA`
+2. **Syno Extended** installieren und Home Assistant neu starten.
+
+Alternativ den Ordner `custom_components/syno_extended` von Hand nach
+`<config>/custom_components/` kopieren und Home Assistant neu starten.
+
+## Einrichtung
+
+*Einstellungen → Geräte & Dienste → Integration hinzufügen → Syno Extended*
+
+| Feld | Hinweis |
+|---|---|
+| Host | Hostname, IPv4- oder IPv6-Adresse des NAS, ohne `https://` |
+| Port | Standard 5001 (HTTPS-Port von DSM) |
+| Benutzername | DSM-Konto ohne 2-Faktor-Authentifizierung |
+| Passwort | wird verdeckt angezeigt und nie vorausgefüllt |
+| SSL-Zertifikat prüfen | nur bei selbstsigniertem Zertifikat ausschalten |
+
+Je NAS entsteht ein Eintrag; die Seriennummer verhindert, dass dasselbe NAS
+doppelt eingerichtet wird. Host, Port, Zugangsdaten und SSL-Prüfung lassen sich
+später über *⋮ → Neu konfigurieren* ändern. Wird das Passwort ungültig, fragt
+Home Assistant nach dem neuen.
+
+## Entitäten
+
+| Entität | Typ | Hinweis |
+|---|---|---|
+| Temperatur | Sensor | Systemtemperatur in °C |
+| Installierter Arbeitsspeicher | Sensor (Diagnose) | in MiB |
+| DSM-Version | Sensor (Diagnose) | z. B. `DSM 7.2.2-72806 Update 4` |
+
+## Symbole
+
+Das Integrationslogo liegt unter `custom_components/syno_extended/brand/` und
+wird ab Home Assistant 2026.3 für die Integration und ihre Geräte angezeigt
+(ältere Versionen zeigen einen Platzhalter). Es ist ein eigenes Motiv und nicht
+das Logo von Synology. Die Entitäts-Icons sind in `icons.json` hinterlegt.
+
+## Aktualisierung und Optionen
+
+Die DSM Web API bietet keine Push-Benachrichtigungen. Die Integration fragt die
+Daten daher regelmäßig ab. Unter *⋮ → Optionen* einstellbar:
+
+| Option | Standard | Hinweis |
+|---|---|---|
+| Abrufintervall | 60 s | min. 30 s |
+
+Die Integration meldet sich einmal an und verwendet die Sitzung weiter. Läuft
+die Sitzung ab, meldet sie sich selbst neu an; beim Entladen meldet sie sich ab.
+
+## Speicherung der Zugangsdaten
+
+Die Daten werden – wie bei allen Core-Integrationen – im Config Entry von
+Home Assistant gespeichert (`<config>/.storage/core.config_entries`), nicht in
+der `configuration.yaml`. Zusätzlich gilt:
+
+- Das Passwort wird im UI als verdecktes Feld angezeigt und nie vorausgefüllt.
+- Passwort, Benutzername, Host und Seriennummer werden in Diagnosedaten
+  geschwärzt und nicht geloggt.
+- Passwort und Sitzungs-ID werden im Request-Body gesendet, nicht in der URL.
+- SSL-Prüfung ist standardmäßig aktiviert.
+
+Schütze das `.storage`-Verzeichnis und deine Backups entsprechend
+(Backups von Home Assistant lassen sich verschlüsseln).
+
+## Entwicklung
+
+Bei jedem Push und Pull Request laufen auf GitHub automatisch:
+- **Tests:** `pytest` mit Python 3.13 und 3.14 (ältere und aktuelle
+  Home-Assistant-Versionen) sowie `ruff` (Lint und Formatierung)
+- **Validate:** `hassfest` (Prüfung durch Home Assistant) und die HACS-Prüfung
+
+Die verwendeten GitHub Actions sind auf einen Commit-SHA mit der Version als Kommentar
+festgelegt. [Dependabot](.github/dependabot.yml) prüft wöchentlich auf neue Versionen und
+schlägt Updates als Pull Request vor.
+
+Zusätzlich prüft der Workflow [`update-check.yml`](.github/workflows/update-check.yml)
+jeden Montag alle externen Komponenten und legt für jede veraltete Komponente ein Issue mit
+dem Label `aktualisierung` an:
+- **GitHub Actions** in `.github/workflows` (neues Release)
+- **Python-Pakete**, die in `requirements_test.txt` oder den Workflows fest gepinnt sind
+  (zum Beispiel `ruff`, `pytest-homeassistant-custom-component`)
+- **Home Assistant:** neues Monatsrelease gegenüber der im README getesteten Version und
+  eine höhere Python-Mindestversion als in der Test-Matrix
+
+Ist die Komponente wieder aktuell, schließt der Workflow das Issue selbst. Die Prüfungen stehen
+in [`.github/scripts/check_updates.py`](.github/scripts/check_updates.py); lokal zeigt
+`python .github/scripts/check_updates.py --dry-run` das Ergebnis, ohne Issues zu ändern.
+
+Alle HTTP-Aufrufe laufen über `custom_components/syno_extended/api.py`
+(siehe `CLAUDE.md`).
+
+```bash
+pip install -r requirements_test.txt
+pytest
+```
+
+README und Changelog gibt es auf Deutsch (`README.md`, `CHANGELOG.md`) und Englisch
+(`README.en.md`, `CHANGELOG.en.md`). Beide Fassungen werden gemeinsam gepflegt: Jede Änderung
+kommt in beide Dateien, mit demselben Aufbau. Ein Test (`tests/test_docs.py`) prüft, dass
+Überschriften und Changelog-Einträge übereinstimmen.
+
+### Testabdeckung
+
+Die Abdeckung (Zeilen und Zweige) misst `pytest-cov`, das mit
+`pytest-homeassistant-custom-component` installiert wird. Die Einstellungen stehen in
+`pyproject.toml` (`[tool.coverage.*]`), der Aufruf folgt der
+[Entwickler-Doku von Home Assistant](https://github.com/home-assistant/developers.home-assistant/blob/master/docs/development_testing.md):
+
+```bash
+pytest --cov --cov-report=term-missing
+```
+
+`Missing` nennt die nicht ausgeführten Zeilen und Zweige. Mit `--cov-report=html` entsteht
+zusätzlich ein Bericht in `htmlcov/`. Die CI zeigt die Abdeckung im Log und in der
+Zusammenfassung des Actions-Laufs und schlägt fehl, wenn sie unter 97 % fällt
+(`--cov-fail-under=97` in `.github/workflows/tests.yml`).
+
+## Releases
+
+Änderungen stehen in [`CHANGELOG.md`](CHANGELOG.md) (Englisch: [`CHANGELOG.en.md`](CHANGELOG.en.md));
+was noch in keinem Release ist, steht dort unter „Unreleased“. Releases erstellt der Workflow
+`release.yml` mit den Notizen aus dem deutschen Changelog – entweder per Tag `vX.Y.Z` oder manuell unter
+*Actions → Release → Run workflow* (auf `main`, Eingabe z. B. `0.1.0`; der Tag wird dann gesetzt).
+Die Version muss zu `manifest.json` passen. Marketplace bzw. HACS zeigen dann die Versionsnummer
+statt des Commit-Hashs und bieten neue Releases als Update an.
+
+### Vorabversionen
+
+Zum Testen vor einem Release erstellt der Workflow `prerelease.yml` eine Vorabversion vom
+aktuellen Stand von `main`: *Actions → Pre-release → Run workflow*, Eingabe ist die geplante
+nächste Version, z. B. `0.1.0`. Daraus entsteht `v0.1.0b1`, beim nächsten Lauf `v0.1.0b2` usw.,
+mit den Notizen aus „Unreleased“. Ein Pull Request ist dafür nicht nötig; `main` bleibt
+unverändert (die Version `0.1.0b1` steht nur im Commit des Tags).
+
+Der Marketplace bietet Vorabversionen nur an, wenn beim Repository der Schalter **Pre-release**
+eingeschaltet ist: *Einstellungen → Geräte & Dienste → Marketplace → Syno Extended*,
+dort die standardmäßig deaktivierte Entität **Pre-release** aktivieren und einschalten
+([Doku](https://www.home-assistant.io/integrations/marketplace)). Alle anderen bekommen weiter
+nur stabile Releases.

@@ -1,0 +1,80 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Synology NAS",
+        "description": "Enter the connection details of your Synology NAS. The DSM Web API is used over HTTPS.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "username": "Username",
+          "password": "Password",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "host": "Hostname, IPv4 or IPv6 address of the NAS, without https:// (e.g. 192.168.1.10, nas.local or fd00::1).",
+          "port": "Usually 5001 (HTTPS port of DSM).",
+          "username": "DSM account without 2-factor authentication; a dedicated account for Home Assistant is recommended.",
+          "verify_ssl": "Disable only if the NAS uses a self-signed certificate."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Synology NAS",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "username": "Username",
+          "password": "Password",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "host": "Hostname, IPv4 or IPv6 address of the NAS, without https:// (e.g. 192.168.1.10, nas.local or fd00::1).",
+          "port": "Usually 5001 (HTTPS port of DSM)."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate Synology NAS",
+        "description": "The password of {username} for {host} is no longer valid. Please enter the current one.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "invalid_auth": "Invalid username or password, or the account is disabled or blocked",
+      "two_factor_required": "The account uses 2-factor authentication, which is not supported. Use an account without it.",
+      "unknown": "Unexpected error",
+      "invalid_host": "Invalid host. Enter a hostname, IPv4 or IPv6 address without https:// or a path. A port can be entered in the port field or appended, e.g. nas.local:5001 or [fd00::1]:5001."
+    },
+    "abort": {
+      "already_configured": "This NAS is already configured",
+      "reauth_successful": "Re-authentication was successful",
+      "reconfigure_successful": "Re-configuration was successful",
+      "wrong_device": "The connection details belong to a different NAS. Add a new entry for another NAS."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "scan_interval": "Update interval"
+        },
+        "data_description": {
+          "scan_interval": "In seconds, at least 30."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "memory": {
+        "name": "Installed memory"
+      },
+      "dsm_version": {
+        "name": "DSM version"
+      }
+    }
+  }
+}

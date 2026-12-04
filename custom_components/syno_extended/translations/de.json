@@ -1,0 +1,80 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit Synology NAS verbinden",
+        "description": "Gib die Verbindungsdaten deines Synology NAS ein. Verwendet wird die DSM Web API über HTTPS.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        },
+        "data_description": {
+          "host": "Hostname, IPv4- oder IPv6-Adresse des NAS, ohne https:// (z. B. 192.168.1.10, nas.local oder fd00::1).",
+          "port": "Normalerweise 5001 (HTTPS-Port von DSM).",
+          "username": "DSM-Konto ohne 2-Faktor-Authentifizierung; empfohlen ist ein eigenes Konto für Home Assistant.",
+          "verify_ssl": "Nur deaktivieren, wenn das NAS ein selbstsigniertes Zertifikat verwendet."
+        }
+      },
+      "reconfigure": {
+        "title": "Synology NAS neu konfigurieren",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        },
+        "data_description": {
+          "host": "Hostname, IPv4- oder IPv6-Adresse des NAS, ohne https:// (z. B. 192.168.1.10, nas.local oder fd00::1).",
+          "port": "Normalerweise 5001 (HTTPS-Port von DSM)."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Synology NAS erneut authentifizieren",
+        "description": "Das Passwort von {username} für {host} ist nicht mehr gültig. Bitte das aktuelle eingeben.",
+        "data": {
+          "password": "Passwort"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "invalid_auth": "Benutzername oder Passwort ungültig, oder das Konto ist deaktiviert oder gesperrt",
+      "two_factor_required": "Das Konto verwendet 2-Faktor-Authentifizierung; das wird nicht unterstützt. Bitte ein Konto ohne verwenden.",
+      "unknown": "Unerwarteter Fehler",
+      "invalid_host": "Ungültiger Host. Hostname, IPv4- oder IPv6-Adresse ohne https:// und ohne Pfad eingeben. Ein Port kann im Feld Port stehen oder angehängt werden, z. B. nas.local:5001 oder [fd00::1]:5001."
+    },
+    "abort": {
+      "already_configured": "Dieses NAS ist bereits eingerichtet",
+      "reauth_successful": "Die erneute Authentifizierung war erfolgreich",
+      "reconfigure_successful": "Die Neukonfiguration war erfolgreich",
+      "wrong_device": "Die Verbindungsdaten gehören zu einem anderen NAS. Für ein weiteres NAS einen neuen Eintrag hinzufügen."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen",
+        "data": {
+          "scan_interval": "Abrufintervall"
+        },
+        "data_description": {
+          "scan_interval": "In Sekunden, mindestens 30."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "memory": {
+        "name": "Installierter Arbeitsspeicher"
+      },
+      "dsm_version": {
+        "name": "DSM-Version"
+      }
+    }
+  }
+}

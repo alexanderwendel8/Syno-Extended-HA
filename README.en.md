@@ -1,0 +1,178 @@
+# Syno Extended for Home Assistant
+
+**Language:** [Deutsch](README.md) · English
+
+[![Tests](https://github.com/alexanderwendel8/Syno-Extended-HA/actions/workflows/tests.yml/badge.svg)](https://github.com/alexanderwendel8/Syno-Extended-HA/actions/workflows/tests.yml) [![Validate](https://github.com/alexanderwendel8/Syno-Extended-HA/actions/workflows/validate.yml/badge.svg)](https://github.com/alexanderwendel8/Syno-Extended-HA/actions/workflows/validate.yml)
+
+Custom integration for Home Assistant that connects a Synology NAS through the
+**DSM Web API**. Setup and configuration are done entirely in the Home
+Assistant user interface.
+
+> **Status:** skeleton, no release yet. The integration has so far **only been
+> checked with automated tests, not on a real Synology NAS**
+> (see [Tested devices](#tested-devices)).
+
+**What the integration offers so far:**
+- The **NAS as a device** with model, serial number and DSM version
+- The sensors **Temperature**, **Installed memory** and **DSM version**
+
+## Tested devices
+
+Not tested on a real NAS yet. The automated tests run with:
+
+| Environment | Version |
+|---|---|
+| Home Assistant | 2026.10.4 (automated tests only) |
+| Syno Extended | 0.0.0 (skeleton) |
+
+## Requirements
+
+- Home Assistant 2025.8.0 or newer
+- Synology NAS with DSM 7, reachable over **HTTPS** (default port 5001).
+  HTTP is not supported, because the password is transmitted.
+- A DSM account **without 2-factor authentication**; a dedicated account for
+  Home Assistant is recommended.
+
+## Installation
+
+1. In the Marketplace or in HACS, add this repository as a custom repository of
+   type *Integration*: `https://github.com/alexanderwendel8/Syno-Extended-HA`
+2. Install **Syno Extended** and restart Home Assistant.
+
+Alternatively copy the folder `custom_components/syno_extended` to
+`<config>/custom_components/` by hand and restart Home Assistant.
+
+## Setup
+
+*Settings → Devices & services → Add integration → Syno Extended*
+
+| Field | Note |
+|---|---|
+| Host | Hostname, IPv4 or IPv6 address of the NAS, without `https://` |
+| Port | Default 5001 (HTTPS port of DSM) |
+| Username | DSM account without 2-factor authentication |
+| Password | shown masked and never pre-filled |
+| Verify SSL certificate | only turn off for a self-signed certificate |
+
+One entry is created per NAS; the serial number prevents the same NAS from
+being set up twice. Host, port, credentials and SSL verification can be changed
+later with *⋮ → Reconfigure*. If the password becomes invalid, Home Assistant
+asks for the new one.
+
+## Entities
+
+| Entity | Type | Note |
+|---|---|---|
+| Temperature | Sensor | System temperature in °C |
+| Installed memory | Sensor (diagnostic) | in MiB |
+| DSM version | Sensor (diagnostic) | e.g. `DSM 7.2.2-72806 Update 4` |
+
+## Icons
+
+The integration logo is in `custom_components/syno_extended/brand/` and is
+shown for the integration and its devices from Home Assistant 2026.3 on (older
+versions show a placeholder). It is an original design and not the Synology
+logo. The entity icons are defined in `icons.json`.
+
+## Updates and options
+
+The DSM Web API offers no push notifications. The integration therefore polls
+the data regularly. Adjustable under *⋮ → Options*:
+
+| Option | Default | Note |
+|---|---|---|
+| Update interval | 60 s | min. 30 s |
+
+The integration logs in once and keeps using the session. If the session
+expires, it logs in again by itself; it logs out when it is unloaded.
+
+## Storage of the credentials
+
+The data is stored – as with all core integrations – in the config entry of
+Home Assistant (`<config>/.storage/core.config_entries`), not in
+`configuration.yaml`. In addition:
+
+- The password is shown as a masked field in the UI and never pre-filled.
+- Password, username, host and serial number are redacted in diagnostics and
+  not logged.
+- Password and session ID are sent in the request body, not in the URL.
+- SSL verification is enabled by default.
+
+Protect the `.storage` directory and your backups accordingly
+(Home Assistant backups can be encrypted).
+
+## Development
+
+On every push and pull request, GitHub automatically runs:
+- **Tests:** `pytest` with Python 3.13 and 3.14 (older and current
+  Home Assistant versions) and `ruff` (lint and formatting)
+- **Validate:** `hassfest` (check by Home Assistant) and the HACS check
+
+The GitHub Actions used are pinned to a commit SHA with the version as a comment.
+[Dependabot](.github/dependabot.yml) checks weekly for new versions and
+proposes updates as pull requests.
+
+In addition, the workflow [`update-check.yml`](.github/workflows/update-check.yml)
+checks all external components every Monday and creates an issue with the label
+`aktualisierung` for every outdated component:
+- **GitHub Actions** in `.github/workflows` (new release)
+- **Python packages** pinned in `requirements_test.txt` or the workflows
+  (for example `ruff`, `pytest-homeassistant-custom-component`)
+- **Home Assistant:** new monthly release compared with the version tested in the README and
+  a higher minimum Python version than in the test matrix
+
+Once the component is current again, the workflow closes the issue itself. The checks are
+in [`.github/scripts/check_updates.py`](.github/scripts/check_updates.py); locally,
+`python .github/scripts/check_updates.py --dry-run` shows the result without changing issues.
+
+All HTTP calls go through `custom_components/syno_extended/api.py`
+(see `CLAUDE.md`).
+
+```bash
+pip install -r requirements_test.txt
+pytest
+```
+
+README and changelog exist in German (`README.md`, `CHANGELOG.md`) and English
+(`README.en.md`, `CHANGELOG.en.md`). Both versions are maintained together: every change
+goes into both files, with the same structure. A test (`tests/test_docs.py`) checks that
+headings and changelog entries match.
+
+### Test coverage
+
+Coverage (lines and branches) is measured by `pytest-cov`, which is installed with
+`pytest-homeassistant-custom-component`. The settings are in
+`pyproject.toml` (`[tool.coverage.*]`), the call follows the
+[Home Assistant developer documentation](https://github.com/home-assistant/developers.home-assistant/blob/master/docs/development_testing.md):
+
+```bash
+pytest --cov --cov-report=term-missing
+```
+
+`Missing` lists the lines and branches that were not executed. `--cov-report=html` additionally
+creates a report in `htmlcov/`. The CI shows the coverage in the log and in the
+summary of the Actions run and fails if it drops below 97 %
+(`--cov-fail-under=97` in `.github/workflows/tests.yml`).
+
+## Releases
+
+Changes are listed in [`CHANGELOG.en.md`](CHANGELOG.en.md) (German: [`CHANGELOG.md`](CHANGELOG.md));
+what is not yet part of a release is listed there under "Unreleased". Releases are created by the workflow
+`release.yml` with the notes from the German changelog – either by a tag `vX.Y.Z` or manually under
+*Actions → Release → Run workflow* (on `main`, input e.g. `0.1.0`; the tag is then created).
+The version must match `manifest.json`. The Marketplace or HACS then show the version number
+instead of the commit hash and offer new releases as updates.
+
+### Pre-releases
+
+For testing before a release, the workflow `prerelease.yml` creates a pre-release from the
+current state of `main`: *Actions → Pre-release → Run workflow*, the input is the planned
+next version, e.g. `0.1.0`. This results in `v0.1.0b1`, on the next run `v0.1.0b2` and so on,
+with the notes from "Unreleased". No pull request is needed; `main` stays
+unchanged (the version `0.1.0b1` only exists in the commit of the tag).
+
+The Marketplace only offers pre-releases if the switch **Pre-release** of the repository
+is turned on: *Settings → Devices & services → Marketplace → Syno Extended*,
+enable the entity **Pre-release** there, which is disabled by default, and turn it on
+([documentation](https://www.home-assistant.io/integrations/marketplace)). Everyone else keeps
+getting stable releases only.
