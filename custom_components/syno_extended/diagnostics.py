@@ -49,6 +49,8 @@ async def async_get_config_entry_diagnostics(
                 else None,
                 "host_count": len(vmm.data.hosts) if vmm.data else None,
                 "storage_count": len(vmm.data.storages) if vmm.data else None,
+                # API name and error code of the lists the NAS refused.
+                "failed": vmm.data.failed if vmm.data else None,
             }
         ),
         "system_coordinator": {

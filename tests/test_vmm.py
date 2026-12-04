@@ -311,7 +311,10 @@ async def test_machines_come_and_go(
 
 
 async def test_update_errors(
-    hass: HomeAssistant, vmm_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
+    hass: HomeAssistant,
+    vmm_entry: MockConfigEntry,
+    mock_api: dict[str, AsyncMock],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Failed updates make the entities unavailable; devices are kept."""
     await _setup(hass, vmm_entry)
@@ -322,6 +325,36 @@ async def test_update_errors(
     assert len(_vm_devices(hass, vmm_entry)) == 2
     # The NAS itself is not affected.
     assert hass.states.get("sensor.ds920_temperature").state == "41"
+
+    # Only the refused list is affected: hosts and storages are still read.
+    host_entities = [
+        state for state in hass.states.async_all("sensor") if "host" in state.entity_id
+    ]
+    assert host_entities
+    assert all(state.state != STATE_UNAVAILABLE for state in host_entities)
+    diagnostics = await async_get_config_entry_diagnostics(hass, vmm_entry)
+    assert diagnostics["vmm_coordinator"]["last_update_success"] is True
+    assert diagnostics["vmm_coordinator"]["failed"] == {"guests": "busy"}
+    assert "list of guests failed: busy" in caplog.text
+    # Logged once, not at every update.
+    caplog.clear()
+    await _poll(hass)
+    assert "list of guests failed" not in caplog.text
+
+    # The list works again.
+    mock_api["vmm_guests"].side_effect = None
+    await _poll(hass)
+    assert hass.states.get(STATUS).state == "running"
+
+    # All three lists refused: the update fails.
+    for key in ("vmm_guests", "vmm_hosts", "vmm_storages"):
+        mock_api[key].side_effect = SynoApiError("failed")
+    await _poll(hass)
+    assert hass.states.get(STATUS).state == STATE_UNAVAILABLE
+    diagnostics = await async_get_config_entry_diagnostics(hass, vmm_entry)
+    assert diagnostics["vmm_coordinator"]["last_update_success"] is False
+    for key in ("vmm_hosts", "vmm_storages"):
+        mock_api[key].side_effect = None
 
     mock_api["vmm_guests"].side_effect = SynoInvalidAuth("permission_denied")
     await _poll(hass)
@@ -345,6 +378,7 @@ async def test_setup_without_vmm_data(
         "guest_states": None,
         "host_count": None,
         "storage_count": None,
+        "failed": None,
     }
 
     mock_api["vmm_guests"].side_effect = None
@@ -356,6 +390,7 @@ async def test_setup_without_vmm_data(
         "guest_states": ["running", "shutdown"],
         "host_count": 1,
         "storage_count": 1,
+        "failed": {},
     }
     # Names of virtual machines are not part of the diagnostics.
     assert "Windows" not in str(diagnostics)

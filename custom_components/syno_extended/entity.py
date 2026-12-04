@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Iterable
 import inspect
+from typing import Any
 
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
@@ -40,16 +41,25 @@ SUPPORTS_VIA_DEVICE_ID = (
 )
 
 
+def nas_device_attributes(info: SynoSystemInfo, name: str) -> dict[str, Any]:
+    """Return the attributes of the NAS device; the serial number identifies it.
+
+    As a plain dict, for the device registry and for ``DeviceInfo``: unpacking
+    a ``DeviceInfo`` is deprecated since Home Assistant 2026.12.
+    """
+    return {
+        "identifiers": {(DOMAIN, info.serial)},
+        "name": name,
+        "manufacturer": MANUFACTURER,
+        "model": info.model,
+        "serial_number": info.serial,
+        "sw_version": info.version_string,
+    }
+
+
 def nas_device_info(info: SynoSystemInfo, name: str) -> DeviceInfo:
-    """Return the device info of the NAS; the serial number identifies it."""
-    return DeviceInfo(
-        identifiers={(DOMAIN, info.serial)},
-        name=name,
-        manufacturer=MANUFACTURER,
-        model=info.model,
-        serial_number=info.serial,
-        sw_version=info.version_string,
-    )
+    """Return the device info of the NAS for its entities."""
+    return DeviceInfo(**nas_device_attributes(info, name))
 
 
 class SynoSystemEntity(CoordinatorEntity[SynoSystemCoordinator]):
@@ -111,7 +121,11 @@ class SynoVmEntity(CoordinatorEntity[SynoVmmCoordinator]):
     @property
     def available(self) -> bool:
         """Return whether the last update worked and listed the machine."""
-        return super().available and self.guest is not None
+        return (
+            super().available
+            and "guests" not in self.coordinator.data.failed
+            and self.guest is not None
+        )
 
     async def _async_guest_action(self, action: str) -> None:
         """Run an action of the machine and fetch its new state."""
@@ -176,7 +190,11 @@ class SynoVmmObjectEntity[T: (SynoVmHost, SynoVmStorage)](
     @property
     def available(self) -> bool:
         """Return whether the last update worked and listed the object."""
-        return super().available and self.item is not None
+        return (
+            super().available
+            and self._kind not in self.coordinator.data.failed
+            and self.item is not None
+        )
 
 
 @callback

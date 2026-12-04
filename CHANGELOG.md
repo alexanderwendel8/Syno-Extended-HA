@@ -60,6 +60,14 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
   Sitzung) ab. Sitzungs-ID und CSRF-Token (`SynoToken`) stehen jetzt wie in den Beispielen
   des Guides in der URL statt im Request-Body. Abgelehnte Anmeldungen stehen außerdem mit
   ihrem Grund im Debug-Protokoll.
+- Virtual Machine Manager: Lehnt das NAS eine der drei Listen ab (virtuelle Maschinen,
+  Hosts, Speicher), werden die anderen trotzdem gelesen. Bisher blockierte ein Fehler bei
+  den virtuellen Maschinen (an einem echten NAS: Fehlercode 402) auch Hosts und Speicher.
+  Die Listen werden jetzt nacheinander statt gleichzeitig abgerufen; welche Liste mit
+  welchem Fehlercode scheitert, steht einmalig als Warnung im Protokoll und in den
+  Diagnosedaten.
+- Warnung von Home Assistant 2026.12 zum veralteten Entpacken von `DeviceInfo` beim
+  Anlegen des NAS-Geräts behoben.
 
 ### Entwicklung
 

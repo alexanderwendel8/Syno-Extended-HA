@@ -5,8 +5,8 @@ The DSM Web API has no push mechanism, so data is polled.
 
 from __future__ import annotations
 
-import asyncio
-from dataclasses import dataclass
+from collections.abc import Awaitable
+from dataclasses import dataclass, field
 from datetime import timedelta
 import logging
 from typing import TYPE_CHECKING
@@ -19,6 +19,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .api import (
     SynoApiClient,
     SynoApiError,
+    SynoCannotConnect,
     SynoInvalidAuth,
     SynoSystemInfo,
     SynoVmGuest,
@@ -77,6 +78,9 @@ class SynoVmmData:
     guests: dict[str, SynoVmGuest]
     hosts: dict[str, SynoVmHost]
     storages: dict[str, SynoVmStorage]
+    # Lists the NAS refused at the last update (``guests``, ``hosts``,
+    # ``storages``) with the error; they still hold the previous objects.
+    failed: dict[str, str] = field(default_factory=dict)
 
 
 class SynoVmmCoordinator(DataUpdateCoordinator[SynoVmmData]):
@@ -107,23 +111,42 @@ class SynoVmmCoordinator(DataUpdateCoordinator[SynoVmmData]):
         self.nas_device_id = nas_device_id
 
     async def _async_update_data(self) -> SynoVmmData:
-        """Fetch virtual machines, hosts and storages in parallel."""
-        try:
-            guests, hosts, storages = await asyncio.gather(
-                self.client.async_get_vmm_guests(),
-                self.client.async_get_vmm_hosts(),
-                self.client.async_get_vmm_storages(),
-            )
-        except SynoInvalidAuth as err:
-            raise ConfigEntryAuthFailed(str(err)) from err
-        except SynoApiError as err:
-            raise UpdateFailed(str(err)) from err
+        """Fetch virtual machines, hosts and storages, one after the other.
+
+        A list the NAS refuses does not block the others: it keeps its previous
+        objects and is named in ``failed``. The update only fails if the NAS
+        cannot be reached or refuses all three lists.
+        """
+        previous = self.data
+        failed: dict[str, str] = {}
+
+        async def fetch[T: (SynoVmGuest, SynoVmHost, SynoVmStorage)](
+            kind: str, request: Awaitable[list[T]]
+        ) -> dict[str, T]:
+            try:
+                return {item.id: item for item in await request}
+            except SynoInvalidAuth as err:
+                raise ConfigEntryAuthFailed(str(err)) from err
+            except SynoCannotConnect as err:
+                raise UpdateFailed(str(err)) from err
+            except SynoApiError as err:
+                failed[kind] = str(err)
+                if previous is None or kind not in previous.failed:
+                    _LOGGER.warning(
+                        "Virtual Machine Manager: list of %s failed: %s", kind, err
+                    )
+                return getattr(previous, kind) if previous else {}
+
         data = SynoVmmData(
-            guests={guest.id: guest for guest in guests},
-            hosts={host.id: host for host in hosts},
-            storages={storage.id: storage for storage in storages},
+            guests=await fetch("guests", self.client.async_get_vmm_guests()),
+            hosts=await fetch("hosts", self.client.async_get_vmm_hosts()),
+            storages=await fetch("storages", self.client.async_get_vmm_storages()),
+            failed=failed,
         )
-        self._async_sync_vm_devices(data.guests)
+        if len(failed) == 3:
+            raise UpdateFailed(failed["guests"])
+        if "guests" not in failed:
+            self._async_sync_vm_devices(data.guests)
         return data
 
     def _async_sync_vm_devices(self, guests: dict[str, SynoVmGuest]) -> None:

@@ -25,7 +25,7 @@ from .const import (
     GROUP_VIRTUAL_MACHINE_MANAGER,
 )
 from .coordinator import SynoSystemCoordinator, SynoVmmCoordinator
-from .entity import nas_device_info
+from .entity import nas_device_attributes
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -81,7 +81,7 @@ async def async_setup_entry(
     # Register the NAS first, virtual machines reference it as parent.
     info = system_coordinator.data
     nas_device = dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id, **nas_device_info(info, entry.title)
+        config_entry_id=entry.entry_id, **nas_device_attributes(info, entry.title)
     )
 
     # Groups this version no longer knows are ignored.

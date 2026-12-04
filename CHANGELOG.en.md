@@ -59,6 +59,13 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
   rejected the first query with error code 119 (invalid session). Session ID and CSRF token
   (`SynoToken`) are now in the URL, as in the examples of the guide, instead of in the
   request body. Rejected logins are also written to the debug log with their reason.
+- Virtual Machine Manager: if the NAS refuses one of the three lists (virtual machines,
+  hosts, storages), the others are still read. Until now an error for the virtual machines
+  (on a real NAS: error code 402) also blocked hosts and storages. The lists are now
+  fetched one after the other instead of at the same time; which list fails with which
+  error code is written once as a warning to the log and to the diagnostics.
+- Fixed the warning of Home Assistant 2026.12 about the deprecated unpacking of
+  `DeviceInfo` when the NAS device is created.
 
 ### Development
 
