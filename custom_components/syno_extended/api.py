@@ -26,7 +26,7 @@ session ID and codes do not show up in URLs and logs.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 import json
 import logging
@@ -52,6 +52,11 @@ REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=15)
 API_INFO = "SYNO.API.Info"
 API_AUTH = "SYNO.API.Auth"
 API_DSM_INFO = "SYNO.DSM.Info"
+# "Virtual Machine Manager API Guide", chapter 4.
+API_VMM_GUEST = "SYNO.Virtualization.API.Guest"
+API_VMM_GUEST_ACTION = "SYNO.Virtualization.API.Guest.Action"
+API_VMM_HOST = "SYNO.Virtualization.API.Host"
+API_VMM_STORAGE = "SYNO.Virtualization.API.Storage"
 
 # "The location of SYNO.API.Info is fixed" (guide, "Making API Requests").
 API_INFO_PATH = "entry.cgi"
@@ -59,8 +64,17 @@ API_INFO_VERSION = 1
 
 # Versions this client was written for. SYNO.API.Auth: 6 is the version the
 # guide recommends (available: 3 - 7). The version sent is the lower one of
-# this and the maximum version the NAS reports.
-API_VERSIONS = {API_AUTH: 6, API_DSM_INFO: 2}
+# this and the maximum version the NAS reports. APIs of packages (Virtual
+# Machine Manager) are missing on a NAS without the package; that is only an
+# error when such an API is called.
+API_VERSIONS = {
+    API_AUTH: 6,
+    API_DSM_INFO: 2,
+    API_VMM_GUEST: 1,
+    API_VMM_GUEST_ACTION: 1,
+    API_VMM_HOST: 1,
+    API_VMM_STORAGE: 1,
+}
 # SynoToken and device token exist since version 6 of SYNO.API.Auth.
 AUTH_VERSION_TOKENS = 6
 
@@ -87,6 +101,48 @@ ERROR_NO_PERMISSION = 105
 SESSION_ERRORS = {106, 107, 119, 150}
 # "The network connection is unstable or the system is busy."
 BUSY_ERRORS = {109, 110, 111, 117, 118}
+
+
+# Virtual Machine Manager API Guide: states as documented, methods of
+# SYNO.Virtualization.API.Guest.Action and the error codes an action can
+# return -> reason, also used as translation key.
+VMM_GUEST_STATES = (
+    "running",
+    "shutdown",
+    "inaccessible",
+    "booting",
+    "shutting_down",
+    "moving",
+    "stor_migrating",
+    "creating",
+    "importing",
+    "preparing",
+    "ha_standby",
+    "unknown",
+    "crashed",
+    "undefined",
+)
+VMM_HOST_STATES = ("running", "inaccessible", "network_warn", "control_unavail")
+VMM_STORAGE_STATES = (
+    "online",
+    "missing",
+    "unavailable",
+    "degraded",
+    "crashed",
+    "full",
+    "provision_warning",
+)
+VMM_GUEST_ACTIONS = ("poweron", "shutdown", "poweroff")
+VMM_ERRORS = {
+    500: "cluster_unavailable",  # The cluster is frozen.
+    600: "cluster_unavailable",  # The cluster is not ready.
+    601: "cluster_unavailable",  # The host is offline.
+    902: "insufficient_cpu",  # Insufficient CPU threads.
+    903: "insufficient_memory",  # Insufficient memory.
+    904: "already_on",  # The status of virtual machine is online.
+    907: "already_off",  # The status of virtual machine is offline.
+    908: "insufficient_cpu",  # Insufficient CPU threads for reservation.
+}
 
 
 class SynoApiError(Exception):
@@ -122,6 +178,19 @@ class SynoErrorCode(SynoApiError):
     def __init__(self, api: str, code: int) -> None:
         super().__init__(f"{api} failed with error code {code}")
         self.code = code
+
+
+class SynoVmmError(SynoApiError):
+    """An action of Virtual Machine Manager failed.
+
+    ``reason`` is a value of ``VMM_ERRORS`` or ``unknown``; ``code`` is the
+    error code of the guide ("Error Codes").
+    """
+
+    def __init__(self, code: int) -> None:
+        super().__init__(f"Virtual Machine Manager failed with error code {code}")
+        self.code = code
+        self.reason = VMM_ERRORS.get(code, "unknown")
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,6 +235,103 @@ class SynoSystemInfo:
             version_string=_field(data, "version_string", str),
             temperature=_field(data, "temperature", int),
             ram_mb=_field(data, "ram", int),
+        )
+
+
+def _vmm_object(data: Any, id_key: str, name_key: str) -> tuple[str, str, str]:
+    """Return (id, name, status) of a Virtual Machine Manager object."""
+    if not isinstance(data, Mapping):
+        raise SynoResponseError("entry is not an object")
+    for key in (id_key, name_key, "status"):
+        if not _field(data, key, str):
+            raise SynoResponseError(f"field '{key}' is missing")
+    return data[id_key], data[name_key], data["status"]
+
+
+@dataclass(frozen=True, slots=True)
+class SynoVmGuest:
+    """A virtual machine (``SYNO.Virtualization.API.Guest``, ``list``)."""
+
+    id: str
+    name: str
+    # See VMM_GUEST_STATES.
+    status: str
+    # 0: off, 1: last state, 2: on.
+    autorun: int | None = None
+    vcpu_num: int | None = None
+    vram_mb: int | None = None
+    storage_name: str | None = None
+
+    @classmethod
+    def from_api(cls, data: Any) -> SynoVmGuest:
+        """Create from a ``<guest>`` object."""
+        guest_id, name, status = _vmm_object(data, "guest_id", "guest_name")
+        return cls(
+            id=guest_id,
+            name=name,
+            status=status,
+            autorun=_field(data, "autorun", int),
+            vcpu_num=_field(data, "vcpu_num", int),
+            vram_mb=_field(data, "vram_size", int),
+            storage_name=_field(data, "storage_name", str),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SynoVmHost:
+    """A host of the cluster (``SYNO.Virtualization.API.Host``, ``list``).
+
+    CPU and memory are only available when the host is not missing.
+    """
+
+    id: str
+    name: str
+    # See VMM_HOST_STATES.
+    status: str
+    free_cpu_threads: int | None = None
+    total_cpu_threads: int | None = None
+    free_ram_mb: int | None = None
+    total_ram_mb: int | None = None
+
+    @classmethod
+    def from_api(cls, data: Any) -> SynoVmHost:
+        """Create from a ``<host>`` object."""
+        host_id, name, status = _vmm_object(data, "host_id", "host_name")
+        return cls(
+            id=host_id,
+            name=name,
+            status=status,
+            free_cpu_threads=_field(data, "free_cpu_core", int),
+            total_cpu_threads=_field(data, "total_cpu_core", int),
+            free_ram_mb=_field(data, "free_ram_size", int),
+            total_ram_mb=_field(data, "total_ram_size", int),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SynoVmStorage:
+    """A storage (``SYNO.Virtualization.API.Storage``, ``list``).
+
+    Sizes are only available when the host is not missing.
+    """
+
+    id: str
+    name: str
+    # See VMM_STORAGE_STATES.
+    status: str
+    size_mb: int | None = None
+    used_mb: int | None = None
+
+    @classmethod
+    def from_api(cls, data: Any) -> SynoVmStorage:
+        """Create from a ``<storage>`` object."""
+        storage_id, name, status = _vmm_object(data, "storage_id", "storage_name")
+        return cls(
+            id=storage_id,
+            name=name,
+            status=status,
+            size_mb=_field(data, "size", int),
+            used_mb=_field(data, "used", int),
         )
 
 
@@ -249,8 +415,11 @@ class SynoApiClient:
         apis: dict[str, SynoApiInfo] = {}
         for api, version in API_VERSIONS.items():
             info = data.get(api) if isinstance(data, Mapping) else None
+            if info is None:
+                # Not offered by this NAS, e.g. the package is not installed.
+                continue
             if not isinstance(info, Mapping):
-                raise SynoResponseError(f"{api} is not available on this NAS")
+                raise SynoResponseError(f"{api}: unexpected API information")
             path = _field(info, "path", str)
             max_version = _field(info, "maxVersion", int)
             if not path or not max_version:
@@ -262,6 +431,12 @@ class SynoApiClient:
                 path, version, _field(info, "requestFormat", str) == "JSON"
             )
         self._apis = apis
+
+    def _api(self, api: str) -> SynoApiInfo:
+        """Return where an API lives; an error if the NAS does not offer it."""
+        if (info := self._apis.get(api)) is None:
+            raise SynoResponseError(f"{api} is not available on this NAS")
+        return info
 
     async def async_get_available_apis(self, apis: Iterable[str]) -> set[str]:
         """Return which of the given APIs the NAS offers.
@@ -293,7 +468,7 @@ class SynoApiClient:
         self._sid = self._syno_token = None
         if not self._apis:
             await self._async_discover()
-        auth = self._apis[API_AUTH]
+        auth = self._api(API_AUTH)
         params: dict[str, Any] = {
             "api": API_AUTH,
             "version": auth.version,
@@ -361,7 +536,7 @@ class SynoApiClient:
         for attempt in range(2):
             if self._sid is None:
                 await self.async_login()
-            info = self._apis[api]
+            info = self._api(api)
             # "use the JSON encoder for all other parameter values"
             encoded = (
                 {key: json.dumps(value) for key, value in params.items()}
@@ -399,6 +574,67 @@ class SynoApiClient:
         if not isinstance(data, Mapping):
             raise SynoResponseError(f"{API_DSM_INFO}: unexpected response")
         return SynoSystemInfo.from_api(data)
+
+    async def _async_get_vmm_list[T](
+        self, api: str, key: str, parse: Callable[[Mapping[str, Any]], T]
+    ) -> list[T]:
+        """Call the ``list`` method of a Virtual Machine Manager API.
+
+        Entries that cannot be read are skipped; the log names the field,
+        never a value.
+        """
+        data = await self._async_call(api, "list")
+        entries = data.get(key) if isinstance(data, Mapping) else None
+        if not isinstance(entries, list):
+            raise SynoResponseError(f"{api}: unexpected response")
+        result: list[T] = []
+        for entry in entries:
+            try:
+                result.append(parse(entry))
+            except SynoResponseError as err:
+                _LOGGER.debug("%s: entry skipped: %s", api, err)
+        return result
+
+    async def async_get_vmm_guests(self) -> list[SynoVmGuest]:
+        """Return all virtual machines.
+
+        ``SYNO.Virtualization.API.Guest``, method ``list``.
+        """
+        return await self._async_get_vmm_list(
+            API_VMM_GUEST, "guests", SynoVmGuest.from_api
+        )
+
+    async def async_get_vmm_hosts(self) -> list[SynoVmHost]:
+        """Return all hosts of the Virtual Machine Manager cluster.
+
+        ``SYNO.Virtualization.API.Host``, method ``list``.
+        """
+        return await self._async_get_vmm_list(
+            API_VMM_HOST, "hosts", SynoVmHost.from_api
+        )
+
+    async def async_get_vmm_storages(self) -> list[SynoVmStorage]:
+        """Return all storages of Virtual Machine Manager.
+
+        ``SYNO.Virtualization.API.Storage``, method ``list``.
+        """
+        return await self._async_get_vmm_list(
+            API_VMM_STORAGE, "storages", SynoVmStorage.from_api
+        )
+
+    async def async_vmm_guest_action(self, guest_id: str, action: str) -> None:
+        """Power on, shut down or force power off a virtual machine.
+
+        ``SYNO.Virtualization.API.Guest.Action``, methods ``poweron``,
+        ``shutdown`` (turn off) and ``poweroff`` (force power off). Without a
+        host the cluster setting decides where the machine is powered on.
+        """
+        if action not in VMM_GUEST_ACTIONS:
+            raise ValueError(f"unknown action {action}")
+        try:
+            await self._async_call(API_VMM_GUEST_ACTION, action, guest_id=guest_id)
+        except SynoErrorCode as err:
+            raise SynoVmmError(err.code) from err
 
 
 def async_create_api_client(

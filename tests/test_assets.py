@@ -5,8 +5,24 @@ from pathlib import Path
 
 from PIL import Image
 
+from custom_components.syno_extended.api import (
+    VMM_ERRORS,
+    VMM_GUEST_STATES,
+    VMM_HOST_STATES,
+    VMM_STORAGE_STATES,
+)
+from custom_components.syno_extended.button import VM_FORCE_POWER_OFF
 from custom_components.syno_extended.const import API_GROUPS
-from custom_components.syno_extended.sensor import SYSTEM_SENSORS
+from custom_components.syno_extended.sensor import (
+    SYSTEM_SENSORS,
+    VM_AUTOSTART,
+    VM_SENSORS,
+    VMM_HOST_SENSORS,
+    VMM_STORAGE_SENSORS,
+)
+from custom_components.syno_extended.switch import VM_POWER
+
+ALL_SENSORS = (*SYSTEM_SENSORS, *VM_SENSORS, *VMM_HOST_SENSORS, *VMM_STORAGE_SENSORS)
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "syno_extended"
 LANGUAGES = ("strings.json", "translations/de.json", "translations/en.json")
@@ -20,10 +36,10 @@ def test_every_sensor_has_an_icon_and_a_name() -> None:
     icons = json.loads((COMPONENT / "icons.json").read_text())["entity"]["sensor"]
     keys = {
         description.translation_key
-        for description in SYSTEM_SENSORS
+        for description in ALL_SENSORS
         if description.translation_key
     }
-    assert {d.key for d in SYSTEM_SENSORS if not d.translation_key} == {"temperature"}
+    assert {d.key for d in ALL_SENSORS if not d.translation_key} == {"temperature"}
     assert keys == set(icons)
     for key in keys:
         assert icons[key]["default"].startswith("mdi:")
@@ -48,6 +64,32 @@ def test_translations_have_the_same_keys() -> None:
     )
     assert strings == english
     assert keys(strings) == keys(german)
+
+
+def test_vmm_translations() -> None:
+    """States, names with placeholders and error messages are translated."""
+    icons = json.loads((COMPONENT / "icons.json").read_text())["entity"]
+    assert icons["switch"][VM_POWER.translation_key]["default"].startswith("mdi:")
+    assert icons["button"][VM_FORCE_POWER_OFF.translation_key]["default"]
+    for language in LANGUAGES:
+        strings = json.loads((COMPONENT / language).read_text(encoding="utf-8"))
+        entity = strings["entity"]
+        assert entity["switch"][VM_POWER.translation_key]["name"]
+        assert entity["button"][VM_FORCE_POWER_OFF.translation_key]["name"]
+        for key, states in (
+            ("vm_status", VMM_GUEST_STATES),
+            ("vm_autostart", VM_AUTOSTART.values()),
+            ("vmm_host_status", VMM_HOST_STATES),
+            ("vmm_storage_status", VMM_STORAGE_STATES),
+        ):
+            assert set(entity["sensor"][key]["state"]) == set(states)
+        # Hosts and storages are entities of the NAS: the name tells which one.
+        for description in (*VMM_HOST_SENSORS, *VMM_STORAGE_SENSORS):
+            assert "{name}" in entity["sensor"][description.translation_key]["name"]
+        reasons = {*VMM_ERRORS.values(), "unknown", "request_failed"}
+        assert set(strings["exceptions"]) == {f"vmm_{reason}" for reason in reasons}
+        for message in strings["exceptions"].values():
+            assert "{name}" in message["message"]
 
 
 def test_api_groups_are_translated() -> None:

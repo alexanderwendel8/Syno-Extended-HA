@@ -15,6 +15,9 @@ Custom Integration für Home Assistant, die ein Synology NAS über die
 **Was die Integration bisher bietet:**
 - Das **NAS als Gerät** mit Modell, Seriennummer und DSM-Version
 - Die Sensoren **Temperatur**, **Installierter Arbeitsspeicher** und **DSM-Version**
+- **Virtual Machine Manager** (wählbar): jede virtuelle Maschine als Gerät mit Status,
+  Schalter zum Ein- und Ausschalten und Knopf *Ausschalten erzwingen*, dazu Hosts und
+  Speicher des Clusters
 
 ## Getestete Geräte
 
@@ -68,7 +71,7 @@ erscheint bei *Neu konfigurieren*, vorbelegt mit der bisherigen Auswahl.
 | API-Gruppe | Paket | Stand |
 |---|---|---|
 | Download Station | Download Station | wählbar, noch keine Entitäten |
-| Virtual Machine Manager | Virtual Machine Manager | wählbar, noch keine Entitäten |
+| Virtual Machine Manager | Virtual Machine Manager | Entitäten siehe [Virtual Machine Manager](#virtual-machine-manager) |
 
 Die allgemeinen Systeminformationen (Modell, Seriennummer, DSM-Version, Temperatur)
 werden immer gelesen und sind keine Gruppe.
@@ -86,6 +89,42 @@ Home Assistant nach dem neuen.
 | Installierter Arbeitsspeicher | Sensor (Diagnose) | in MiB |
 | DSM-Version | Sensor (Diagnose) | z. B. `DSM 7.2.2-72806 Update 4` |
 
+### Virtual Machine Manager
+
+Nur mit eingeschalteter API-Gruppe *Virtual Machine Manager*. Grundlage ist der offizielle
+„Virtual Machine Manager API Guide“ von Synology. **Bisher nur mit automatischen Tests
+geprüft, nicht an einem echten NAS** – den Schalter zuerst an einer unkritischen virtuellen
+Maschine ausprobieren.
+
+Jede virtuelle Maschine ist ein eigenes Gerät unterhalb des NAS:
+
+| Entität | Typ | Hinweis |
+|---|---|---|
+| Status | Sensor | z. B. Läuft, Ausgeschaltet, Startet, Fährt herunter, Abgestürzt |
+| Eingeschaltet | Schalter | Ein: einschalten. Aus: herunterfahren (das Gastsystem fährt geordnet herunter) |
+| Ausschalten erzwingen | Knopf | schaltet sofort aus, wie Stecker ziehen; ungespeicherte Daten gehen verloren |
+| Virtuelle CPUs | Sensor (Diagnose) | Anzahl |
+| Arbeitsspeicher | Sensor (Diagnose) | in MiB |
+| Autostart | Sensor (Diagnose) | Aus, Letzter Zustand oder Ein |
+
+Hosts und Speicher des Clusters sind Sensoren am NAS-Gerät; der Name des Hosts bzw.
+Speichers steht im Entitätsnamen:
+
+| Entität | Typ | Hinweis |
+|---|---|---|
+| VMM-Host *Name* Status | Sensor | Läuft, Nicht erreichbar, Netzwerkwarnung, Steuerung nicht verfügbar |
+| VMM-Host *Name* freier Arbeitsspeicher | Sensor | in MiB |
+| VMM-Host *Name* freie CPU-Threads | Sensor | Anzahl |
+| VMM-Speicher *Name* Status | Sensor | z. B. Online, Beeinträchtigt, Voll |
+| VMM-Speicher *Name* belegt | Sensor | Anzeige in GiB |
+| VMM-Speicher *Name* Größe | Sensor (Diagnose) | Anzeige in GiB |
+
+Neue virtuelle Maschinen, Hosts und Speicher erscheinen beim nächsten Abruf von selbst.
+Wird eine virtuelle Maschine in Virtual Machine Manager gelöscht, verschwindet ihr Gerät
+mit allen Entitäten; wird sie umbenannt, ändert sich der Gerätename (ein selbst vergebener
+Name bleibt). Lehnt Virtual Machine Manager eine Aktion ab, zeigt Home Assistant den Grund
+mit dem Fehlercode an, zum Beispiel zu wenig Arbeitsspeicher auf dem Host.
+
 ## Symbole
 
 Das Integrationslogo liegt unter `custom_components/syno_extended/brand/` und
@@ -100,7 +139,7 @@ Daten daher regelmäßig ab. Unter *⋮ → Optionen* einstellbar:
 
 | Option | Standard | Hinweis |
 |---|---|---|
-| Abrufintervall | 60 s | min. 30 s |
+| Abrufintervall | 60 s | min. 30 s; gilt auch für Virtual Machine Manager (drei Anfragen je Abruf) |
 
 Der Verbindungsaufbau folgt dem „DSM Login Web API Guide“ von Synology: Die
 Integration fragt zuerst ab, wo die benötigten APIs liegen und welche Versionen

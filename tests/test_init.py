@@ -41,7 +41,7 @@ def _device(hass: HomeAssistant, entry: MockConfigEntry) -> dr.DeviceEntry:
 
 async def _poll(hass: HomeAssistant) -> None:
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 def _has_reauth_flow(hass: HomeAssistant) -> bool:

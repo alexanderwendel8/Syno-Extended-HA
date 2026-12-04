@@ -41,5 +41,5 @@ async def test_sensors(
     # Values the NAS does not report are unknown.
     mock_api["system_info"].return_value = replace(SYSTEM_INFO, temperature=None)
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get("sensor.ds920_temperature").state == STATE_UNKNOWN

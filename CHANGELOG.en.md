@@ -28,6 +28,13 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 
 - The NAS as a device with model, serial number and DSM version, and the sensors
   **Temperature**, **Installed memory** and **DSM version**.
+- API group **Virtual Machine Manager**: every virtual machine as a device below the NAS
+  with the sensors **Status**, **Virtual CPUs**, **Memory** and **Autostart**, the
+  switch **Power** (power on or shut down) and the button **Force power
+  off**. This is the first write access of the integration to the NAS. **So far only checked
+  with automated tests;** try it on a non-critical virtual machine first.
+- Virtual Machine Manager: per host the sensors **status**, **free memory** and
+  **free CPU threads**, per storage **status**, **used** and **size**, each on the NAS device.
 
 ### Setup
 
@@ -37,7 +44,7 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 - New step **API groups** after a successful login, during initial setup and with
   *Reconfigure*: the groups **Download Station** and **Virtual Machine Manager** can be
   turned on or off. Only groups whose package is installed on the NAS are offered.
-  There are no entities for these groups yet.
+  There are no entities for Download Station yet.
 
 ### Development
 

@@ -36,6 +36,21 @@ async def async_get_config_entry_diagnostics(
     return {
         "entry": async_redact_data(entry.as_dict(), TO_REDACT),
         "api_groups": sorted(entry.runtime_data.api_groups),
+        # Only counts and states: names of virtual machines can be personal.
+        "vmm_coordinator": (
+            None
+            if (vmm := entry.runtime_data.vmm_coordinator) is None
+            else {
+                "last_update_success": vmm.last_update_success,
+                "guest_states": sorted(
+                    guest.status for guest in vmm.data.guests.values()
+                )
+                if vmm.data
+                else None,
+                "host_count": len(vmm.data.hosts) if vmm.data else None,
+                "storage_count": len(vmm.data.storages) if vmm.data else None,
+            }
+        ),
         "system_coordinator": {
             "last_update_success": coordinator.last_update_success,
             "model": info.model,

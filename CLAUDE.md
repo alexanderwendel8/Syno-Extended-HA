@@ -31,6 +31,10 @@
   deren Erkennungs-API das NAS laut `SYNO.API.Info` hat; die Auswahl steht in
   `entry.data["api_groups"]` und zur Laufzeit in `entry.runtime_data.api_groups`.
   Koordinatoren und Plattformen einer Gruppe nur anlegen, wenn sie dort enthalten ist.
+  Umgesetzt ist Virtual Machine Manager nach dem „Virtual Machine Manager API Guide“
+  (`docs/synology/text/virtual-machine-manager-api.md`): `SynoVmmCoordinator`, Geräte je
+  virtueller Maschine, Hilfsfunktion `async_add_vmm_entities` für Objekte, die kommen und
+  gehen. Zustände und Fehlercodes stehen als Tabellen in `api.py` (`VMM_*`).
   Neue Gruppe: Schlüssel und Erkennungs-API in `const.py`, Name unter `selector.api_groups`
   in `strings.json` und beiden Übersetzungen, Tabelle im README (beide Sprachen).
 - Tests: `pytest` (siehe `requirements_test.txt`). Die CI (`.github/workflows/tests.yml`)

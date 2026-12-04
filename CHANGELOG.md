@@ -28,6 +28,13 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
 
 - Das NAS als Gerät mit Modell, Seriennummer und DSM-Version sowie die Sensoren
   **Temperatur**, **Installierter Arbeitsspeicher** und **DSM-Version**.
+- API-Gruppe **Virtual Machine Manager**: jede virtuelle Maschine als Gerät unterhalb des NAS
+  mit den Sensoren **Status**, **Virtuelle CPUs**, **Arbeitsspeicher** und **Autostart**, dem
+  Schalter **Eingeschaltet** (einschalten bzw. herunterfahren) und dem Knopf **Ausschalten
+  erzwingen**. Das ist der erste Schreibzugriff der Integration auf das NAS. **Bisher nur mit
+  automatischen Tests geprüft;** zuerst an einer unkritischen virtuellen Maschine ausprobieren.
+- Virtual Machine Manager: je Host die Sensoren **Status**, **freier Arbeitsspeicher** und
+  **freie CPU-Threads**, je Speicher **Status**, **belegt** und **Größe**, jeweils am NAS-Gerät.
 
 ### Einrichtung
 
@@ -37,7 +44,7 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
 - Neuer Schritt **API-Gruppen** nach erfolgreicher Anmeldung, bei der Ersteinrichtung und
   bei *Neu konfigurieren*: Die Gruppen **Download Station** und **Virtual Machine Manager**
   lassen sich an- oder abwählen. Angeboten werden nur Gruppen, deren Paket auf dem NAS
-  installiert ist. Entitäten für diese Gruppen gibt es noch nicht.
+  installiert ist. Für Download Station gibt es noch keine Entitäten.
 
 ### Entwicklung
 

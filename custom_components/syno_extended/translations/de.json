@@ -93,6 +93,82 @@
       },
       "dsm_version": {
         "name": "DSM-Version"
+      },
+      "vm_status": {
+        "name": "Status",
+        "state": {
+          "running": "Läuft",
+          "shutdown": "Ausgeschaltet",
+          "inaccessible": "Nicht erreichbar",
+          "booting": "Startet",
+          "shutting_down": "Fährt herunter",
+          "moving": "Wird migriert",
+          "stor_migrating": "Speicher wird migriert",
+          "creating": "Wird erstellt",
+          "importing": "Wird importiert",
+          "preparing": "Wird vorbereitet",
+          "ha_standby": "HA-Standby",
+          "unknown": "Unbekannt",
+          "crashed": "Abgestürzt",
+          "undefined": "Nicht definiert"
+        }
+      },
+      "vm_vcpus": {
+        "name": "Virtuelle CPUs"
+      },
+      "vm_memory": {
+        "name": "Arbeitsspeicher"
+      },
+      "vm_autostart": {
+        "name": "Autostart",
+        "state": {
+          "off": "Aus",
+          "last_state": "Letzter Zustand",
+          "on": "Ein"
+        }
+      },
+      "vmm_host_status": {
+        "name": "VMM-Host {name} Status",
+        "state": {
+          "running": "Läuft",
+          "inaccessible": "Nicht erreichbar",
+          "network_warn": "Netzwerkwarnung",
+          "control_unavail": "Steuerung nicht verfügbar"
+        }
+      },
+      "vmm_host_free_memory": {
+        "name": "VMM-Host {name} freier Arbeitsspeicher"
+      },
+      "vmm_host_free_cpu_threads": {
+        "name": "VMM-Host {name} freie CPU-Threads"
+      },
+      "vmm_storage_status": {
+        "name": "VMM-Speicher {name} Status",
+        "state": {
+          "online": "Online",
+          "missing": "Fehlt",
+          "unavailable": "Nicht verfügbar",
+          "degraded": "Beeinträchtigt",
+          "crashed": "Abgestürzt",
+          "full": "Voll",
+          "provision_warning": "Warnung zur Bereitstellung"
+        }
+      },
+      "vmm_storage_used": {
+        "name": "VMM-Speicher {name} belegt"
+      },
+      "vmm_storage_size": {
+        "name": "VMM-Speicher {name} Größe"
+      }
+    },
+    "switch": {
+      "vm_power": {
+        "name": "Eingeschaltet"
+      }
+    },
+    "button": {
+      "vm_force_power_off": {
+        "name": "Ausschalten erzwingen"
       }
     }
   },
@@ -102,6 +178,29 @@
         "download_station": "Download Station",
         "virtual_machine_manager": "Virtual Machine Manager"
       }
+    }
+  },
+  "exceptions": {
+    "vmm_cluster_unavailable": {
+      "message": "Virtual Machine Manager ist nicht bereit oder der Host von {name} ist offline (Fehlercode {code})."
+    },
+    "vmm_insufficient_cpu": {
+      "message": "{name} kann nicht eingeschaltet werden: zu wenige CPU-Threads auf dem Host (Fehlercode {code})."
+    },
+    "vmm_insufficient_memory": {
+      "message": "{name} kann nicht eingeschaltet werden: zu wenig Arbeitsspeicher auf dem Host (Fehlercode {code})."
+    },
+    "vmm_already_on": {
+      "message": "{name} ist bereits eingeschaltet (Fehlercode {code})."
+    },
+    "vmm_already_off": {
+      "message": "{name} ist bereits ausgeschaltet (Fehlercode {code})."
+    },
+    "vmm_unknown": {
+      "message": "Virtual Machine Manager hat die Aktion für {name} abgelehnt (Fehlercode {code})."
+    },
+    "vmm_request_failed": {
+      "message": "Die Aktion für {name} konnte nicht an das NAS gesendet werden."
     }
   }
 }

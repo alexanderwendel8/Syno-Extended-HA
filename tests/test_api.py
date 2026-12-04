@@ -16,6 +16,10 @@ from custom_components.syno_extended.api import (
     SynoOtpRequired,
     SynoResponseError,
     SynoSystemInfo,
+    SynoVmGuest,
+    SynoVmHost,
+    SynoVmmError,
+    SynoVmStorage,
     async_create_api_client,
 )
 
@@ -122,7 +126,11 @@ async def test_system_info_logs_in_first() -> None:
         "api": "SYNO.API.Info",
         "version": 1,
         "method": "query",
-        "query": "SYNO.API.Auth,SYNO.DSM.Info",
+        "query": (
+            "SYNO.API.Auth,SYNO.DSM.Info,SYNO.Virtualization.API.Guest,"
+            "SYNO.Virtualization.API.Guest.Action,SYNO.Virtualization.API.Host,"
+            "SYNO.Virtualization.API.Storage"
+        ),
     }
     assert login[0] == "https://nas.local:5001/webapi/entry.cgi"
     assert login[1] == {
@@ -296,34 +304,160 @@ async def test_login_other_error_and_missing_sid() -> None:
 @pytest.mark.parametrize(
     "api_info",
     [
+        # SYNO.API.Auth is missing.
         {"success": True, "data": {}},
         {"success": True, "data": None},
-        {
-            "success": True,
-            "data": {
-                "SYNO.API.Auth": {"path": "entry.cgi"},
-                "SYNO.DSM.Info": {"path": "entry.cgi", "maxVersion": 2},
-            },
-        },
+        {"success": True, "data": {"SYNO.API.Auth": "entry.cgi"}},
+        {"success": True, "data": {"SYNO.API.Auth": {"path": "entry.cgi"}}},
         # The NAS only offers versions newer than the client knows.
         {
             "success": True,
             "data": {
-                "SYNO.API.Auth": {
-                    "path": "entry.cgi",
-                    "minVersion": 8,
-                    "maxVersion": 9,
-                },
-                "SYNO.DSM.Info": {"path": "entry.cgi", "maxVersion": 2},
+                "SYNO.API.Auth": {"path": "entry.cgi", "minVersion": 8, "maxVersion": 9}
             },
         },
     ],
 )
 async def test_discovery_errors(api_info: dict[str, Any]) -> None:
-    """Missing APIs or API information are reported."""
+    """Missing or unreadable information about SYNO.API.Auth is reported."""
     client = make_client(api_info)
     with pytest.raises(SynoResponseError):
         await client.async_login()
+
+
+async def test_missing_api_is_reported_when_called() -> None:
+    """An API of a package that is not installed only fails when it is used."""
+    client = make_client(API_INFO, LOGIN, DSM_INFO)
+    await client.async_get_system_info()
+    with pytest.raises(SynoResponseError, match="not available"):
+        await client.async_get_vmm_guests()
+
+
+VMM_API_INFO = {
+    "success": True,
+    "data": {
+        **API_INFO["data"],
+        **{
+            f"SYNO.Virtualization.API.{name}": {"path": "entry.cgi", "maxVersion": 1}
+            for name in ("Guest", "Guest.Action", "Host", "Storage")
+        },
+    },
+}
+# Examples of the Virtual Machine Manager API Guide.
+GUEST = {
+    "autorun": 0,
+    "description": "",
+    "guest_id": "49dee62c-8ea2-465b-9dff-815025f91bba",
+    "guest_name": "syno",
+    "status": "shutdown",
+    "storage_id": "afb50893-8453-414c-b294-60e4cd2ffc93",
+    "storage_name": "Synology - VM Storage 1",
+    "vcpu_num": 1,
+    "vdisks": [{"controller": 1, "unmap": False, "vdisk_id": "x", "vdisk_size": 10240}],
+    "vnics": [],
+    "vram_size": 1024,
+}
+HOST = {
+    "free_cpu_core": 32,
+    "free_ram_size": 6656,
+    "host_id": "08fdc48c-4b79-4647-bbb6-7b2f4c6f7aca",
+    "host_name": "Synology",
+    "status": "running",
+    "total_cpu_core": 32,
+    "total_ram_size": 8192,
+}
+STORAGE = {
+    "host_id": "08fdc48c-4b79-4647-bbb6-7b2f4c6f7aca",
+    "host_name": "Synology",
+    "size": 302227,
+    "status": "online",
+    "storage_id": "afb50893-8453-414c-b294-60e4cd2ffc93",
+    "storage_name": "Synology - VM Storage 1",
+    "used": 32276,
+    "volume_path": "/volume1",
+}
+
+
+def ok(**data: Any) -> dict[str, Any]:
+    return {"success": True, "data": data}
+
+
+async def test_vmm_lists() -> None:
+    """Guests, hosts and storages are read as in the examples of the guide."""
+    client = make_client(
+        VMM_API_INFO,
+        LOGIN,
+        # Entries that cannot be read are skipped.
+        ok(guests=[GUEST, {"guest_id": "no-name"}, "nonsense"]),
+        ok(hosts=[HOST, {**HOST, "host_id": "offline", "free_ram_size": None}]),
+        ok(storages=[STORAGE]),
+    )
+    assert await client.async_get_vmm_guests() == [
+        SynoVmGuest(
+            id="49dee62c-8ea2-465b-9dff-815025f91bba",
+            name="syno",
+            status="shutdown",
+            autorun=0,
+            vcpu_num=1,
+            vram_mb=1024,
+            storage_name="Synology - VM Storage 1",
+        )
+    ]
+    hosts = await client.async_get_vmm_hosts()
+    assert hosts[0] == SynoVmHost(
+        id="08fdc48c-4b79-4647-bbb6-7b2f4c6f7aca",
+        name="Synology",
+        status="running",
+        free_cpu_threads=32,
+        total_cpu_threads=32,
+        free_ram_mb=6656,
+        total_ram_mb=8192,
+    )
+    assert hosts[1].free_ram_mb is None
+    assert await client.async_get_vmm_storages() == [
+        SynoVmStorage(
+            id="afb50893-8453-414c-b294-60e4cd2ffc93",
+            name="Synology - VM Storage 1",
+            status="online",
+            size_mb=302227,
+            used_mb=32276,
+        )
+    ]
+    assert [(call[1]["api"], call[1]["method"]) for call in calls(client)[2:]] == [
+        ("SYNO.Virtualization.API.Guest", "list"),
+        ("SYNO.Virtualization.API.Host", "list"),
+        ("SYNO.Virtualization.API.Storage", "list"),
+    ]
+
+
+@pytest.mark.parametrize("data", [None, {}, {"guests": {}}])
+async def test_vmm_list_invalid(data: Any) -> None:
+    """A response without the list is an error."""
+    client = make_client(VMM_API_INFO, LOGIN, {"success": True, "data": data})
+    with pytest.raises(SynoResponseError):
+        await client.async_get_vmm_guests()
+
+
+async def test_vmm_guest_action() -> None:
+    """Actions are sent with the guest ID; error codes get a reason."""
+    client = make_client(VMM_API_INFO, LOGIN, {"success": True}, error(903), error(1))
+    await client.async_vmm_guest_action("guest-1", "poweron")
+    assert calls(client)[-1][1] == {
+        "api": "SYNO.Virtualization.API.Guest.Action",
+        "version": 1,
+        "method": "poweron",
+        "guest_id": "guest-1",
+        "_sid": "session-1",
+        "SynoToken": "token-1",
+    }
+    with pytest.raises(SynoVmmError) as err:
+        await client.async_vmm_guest_action("guest-1", "poweron")
+    assert (err.value.code, err.value.reason) == (903, "insufficient_memory")
+    with pytest.raises(SynoVmmError) as err:
+        await client.async_vmm_guest_action("guest-1", "shutdown")
+    assert (err.value.code, err.value.reason) == (1, "unknown")
+    with pytest.raises(ValueError):
+        await client.async_vmm_guest_action("guest-1", "delete")
 
 
 async def test_session_expired_logs_in_again() -> None:

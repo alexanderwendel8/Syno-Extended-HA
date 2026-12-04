@@ -17,12 +17,19 @@ from .api import (
     SynoInvalidAuth,
     async_create_api_client,
 )
-from .const import API_GROUPS, CONF_API_GROUPS, DEFAULT_SCAN_INTERVAL, DOMAIN
-from .coordinator import SynoSystemCoordinator
+from .const import (
+    API_GROUPS,
+    CONF_API_GROUPS,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    GROUP_VIRTUAL_MACHINE_MANAGER,
+)
+from .coordinator import SynoSystemCoordinator, SynoVmmCoordinator
+from .entity import nas_device_info
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH]
 
 
 @dataclass(slots=True)
@@ -34,6 +41,8 @@ class SynoRuntimeData:
     # API groups the user turned on (keys of const.API_GROUPS). Platforms only
     # create entities and coordinators only poll for groups in this set.
     api_groups: frozenset[str]
+    # None if the group "virtual_machine_manager" is turned off.
+    vmm_coordinator: SynoVmmCoordinator | None = None
 
 
 type SynoExtendedConfigEntry = ConfigEntry[SynoRuntimeData]
@@ -56,23 +65,36 @@ async def async_setup_entry(
             f"Cannot connect to {entry.data[CONF_HOST]}: {err}"
         ) from err
 
-    system_coordinator = SynoSystemCoordinator(
-        hass,
-        entry,
-        client,
-        entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-    )
+    interval = entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+    system_coordinator = SynoSystemCoordinator(hass, entry, client, interval)
     try:
         await system_coordinator.async_config_entry_first_refresh()
     except BaseException:
         await _async_logout(client)
         raise
 
+    # Register the NAS first, virtual machines reference it as parent.
+    info = system_coordinator.data
+    nas_device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, **nas_device_info(info, entry.title)
+    )
+
+    # Groups this version no longer knows are ignored.
+    api_groups = frozenset(entry.data.get(CONF_API_GROUPS, ())) & set(API_GROUPS)
+    vmm_coordinator: SynoVmmCoordinator | None = None
+    if GROUP_VIRTUAL_MACHINE_MANAGER in api_groups:
+        vmm_coordinator = SynoVmmCoordinator(
+            hass, entry, client, info.serial, nas_device.id, interval
+        )
+        # Not required for the setup: a failure is logged and retried at the
+        # next interval, the entities are added once the data has arrived.
+        await vmm_coordinator.async_refresh()
+
     entry.runtime_data = SynoRuntimeData(
         client=client,
         system_coordinator=system_coordinator,
-        # Groups this version no longer knows are ignored.
-        api_groups=frozenset(entry.data.get(CONF_API_GROUPS, ())) & set(API_GROUPS),
+        api_groups=api_groups,
+        vmm_coordinator=vmm_coordinator,
     )
 
     # No update listener: the options flow (OptionsFlowWithReload) and the

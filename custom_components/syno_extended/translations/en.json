@@ -93,6 +93,82 @@
       },
       "dsm_version": {
         "name": "DSM version"
+      },
+      "vm_status": {
+        "name": "Status",
+        "state": {
+          "running": "Running",
+          "shutdown": "Powered off",
+          "inaccessible": "Inaccessible",
+          "booting": "Booting",
+          "shutting_down": "Shutting down",
+          "moving": "Migrating",
+          "stor_migrating": "Migrating storage",
+          "creating": "Creating",
+          "importing": "Importing",
+          "preparing": "Preparing",
+          "ha_standby": "HA standby",
+          "unknown": "Unknown",
+          "crashed": "Crashed",
+          "undefined": "Undefined"
+        }
+      },
+      "vm_vcpus": {
+        "name": "Virtual CPUs"
+      },
+      "vm_memory": {
+        "name": "Memory"
+      },
+      "vm_autostart": {
+        "name": "Autostart",
+        "state": {
+          "off": "Off",
+          "last_state": "Last state",
+          "on": "On"
+        }
+      },
+      "vmm_host_status": {
+        "name": "VMM host {name} status",
+        "state": {
+          "running": "Running",
+          "inaccessible": "Inaccessible",
+          "network_warn": "Network warning",
+          "control_unavail": "Control unavailable"
+        }
+      },
+      "vmm_host_free_memory": {
+        "name": "VMM host {name} free memory"
+      },
+      "vmm_host_free_cpu_threads": {
+        "name": "VMM host {name} free CPU threads"
+      },
+      "vmm_storage_status": {
+        "name": "VMM storage {name} status",
+        "state": {
+          "online": "Online",
+          "missing": "Missing",
+          "unavailable": "Unavailable",
+          "degraded": "Degraded",
+          "crashed": "Crashed",
+          "full": "Full",
+          "provision_warning": "Provisioning warning"
+        }
+      },
+      "vmm_storage_used": {
+        "name": "VMM storage {name} used"
+      },
+      "vmm_storage_size": {
+        "name": "VMM storage {name} size"
+      }
+    },
+    "switch": {
+      "vm_power": {
+        "name": "Power"
+      }
+    },
+    "button": {
+      "vm_force_power_off": {
+        "name": "Force power off"
       }
     }
   },
@@ -102,6 +178,29 @@
         "download_station": "Download Station",
         "virtual_machine_manager": "Virtual Machine Manager"
       }
+    }
+  },
+  "exceptions": {
+    "vmm_cluster_unavailable": {
+      "message": "Virtual Machine Manager is not ready or the host of {name} is offline (error code {code})."
+    },
+    "vmm_insufficient_cpu": {
+      "message": "{name} cannot be powered on: not enough CPU threads on the host (error code {code})."
+    },
+    "vmm_insufficient_memory": {
+      "message": "{name} cannot be powered on: not enough memory on the host (error code {code})."
+    },
+    "vmm_already_on": {
+      "message": "{name} is already powered on (error code {code})."
+    },
+    "vmm_already_off": {
+      "message": "{name} is already powered off (error code {code})."
+    },
+    "vmm_unknown": {
+      "message": "Virtual Machine Manager rejected the action for {name} (error code {code})."
+    },
+    "vmm_request_failed": {
+      "message": "The action for {name} could not be sent to the NAS."
     }
   }
 }

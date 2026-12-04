@@ -2,15 +2,42 @@
 
 from __future__ import annotations
 
-from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.entity import EntityDescription
+from collections.abc import Callable, Iterable
+import inspect
+
+from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import DeviceInfo, DeviceRegistry
+from homeassistant.helpers.entity import Entity, EntityDescription
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import SynoSystemInfo
+from .api import (
+    SynoApiError,
+    SynoSystemInfo,
+    SynoVmGuest,
+    SynoVmHost,
+    SynoVmmError,
+    SynoVmStorage,
+)
 from .const import DOMAIN
-from .coordinator import SynoSystemCoordinator
+from .coordinator import (
+    SynoSystemCoordinator,
+    SynoVmmCoordinator,
+    SynoVmmData,
+    vm_device_identifier,
+)
 
 MANUFACTURER = "Synology"
+VM_MODEL = "Virtual machine"
+
+# Home Assistant 2026.8+ links child devices by the parent's registry ID
+# (`via_device_id`); `via_device` (parent identifier) is deprecated there and
+# removed in 2027.8. Older versions only know `via_device`.
+SUPPORTS_VIA_DEVICE_ID = (
+    "via_device_id" in inspect.signature(DeviceRegistry.async_get_or_create).parameters
+)
 
 
 def nas_device_info(info: SynoSystemInfo, name: str) -> DeviceInfo:
@@ -39,3 +66,146 @@ class SynoSystemEntity(CoordinatorEntity[SynoSystemCoordinator]):
         info = coordinator.data
         self._attr_unique_id = f"{info.serial}_{description.key}"
         self._attr_device_info = nas_device_info(info, coordinator.config_entry.title)
+
+
+def vm_device_info(coordinator: SynoVmmCoordinator, guest: SynoVmGuest) -> DeviceInfo:
+    """Return the device info of a virtual machine, below the NAS device."""
+    if SUPPORTS_VIA_DEVICE_ID:
+        via: dict[str, str | tuple[str, str]] = {
+            "via_device_id": coordinator.nas_device_id
+        }
+    else:
+        via = {"via_device": (DOMAIN, coordinator.serial)}
+    return DeviceInfo(
+        identifiers={vm_device_identifier(coordinator.serial, guest.id)},
+        name=guest.name,
+        manufacturer=MANUFACTURER,
+        model=VM_MODEL,
+        **via,
+    )
+
+
+class SynoVmEntity(CoordinatorEntity[SynoVmmCoordinator]):
+    """Entity of a virtual machine; each machine is a device of its own."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: SynoVmmCoordinator,
+        guest: SynoVmGuest,
+        description: EntityDescription,
+    ) -> None:
+        """Initialize the entity."""
+        super().__init__(coordinator)
+        self.entity_description = description
+        self._guest_id = guest.id
+        self._attr_unique_id = f"{coordinator.serial}_vm_{guest.id}_{description.key}"
+        self._attr_device_info = vm_device_info(coordinator, guest)
+
+    @property
+    def guest(self) -> SynoVmGuest | None:
+        """Return the virtual machine, None if it is no longer reported."""
+        return self.coordinator.data.guests.get(self._guest_id)
+
+    @property
+    def available(self) -> bool:
+        """Return whether the last update worked and listed the machine."""
+        return super().available and self.guest is not None
+
+    async def _async_guest_action(self, action: str) -> None:
+        """Run an action of the machine and fetch its new state."""
+        name = guest.name if (guest := self.guest) else self._guest_id
+        try:
+            await self.coordinator.client.async_vmm_guest_action(self._guest_id, action)
+        except SynoVmmError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key=f"vmm_{err.reason}",
+                translation_placeholders={"name": name, "code": str(err.code)},
+            ) from err
+        except SynoApiError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="vmm_request_failed",
+                translation_placeholders={"name": name},
+            ) from err
+        await self.coordinator.async_request_refresh()
+
+
+class SynoVmmObjectEntity[T: (SynoVmHost, SynoVmStorage)](
+    CoordinatorEntity[SynoVmmCoordinator]
+):
+    """Entity of a host or storage of Virtual Machine Manager.
+
+    Belongs to the NAS device; the name of the host or storage is part of the
+    entity name (placeholder ``name``).
+    """
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: SynoVmmCoordinator,
+        kind: str,
+        item: T,
+        description: EntityDescription,
+    ) -> None:
+        """Initialize the entity; ``kind`` is ``hosts`` or ``storages``."""
+        super().__init__(coordinator)
+        self.entity_description = description
+        self._kind = kind
+        self._item_id = item.id
+        self._attr_unique_id = (
+            f"{coordinator.serial}_vmm_{kind}_{item.id}_{description.key}"
+        )
+        self._attr_translation_placeholders = {"name": item.name}
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, coordinator.serial)})
+
+    @property
+    def item(self) -> T | None:
+        """Return the host or storage, None if it is no longer reported."""
+        return getattr(self.coordinator.data, self._kind).get(self._item_id)
+
+    @property
+    def available(self) -> bool:
+        """Return whether the last update worked and listed the object."""
+        return super().available and self.item is not None
+
+
+@callback
+def async_add_vmm_entities(
+    coordinator: SynoVmmCoordinator,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+    get_ids: Callable[[SynoVmmData], Iterable[str]],
+    create: Callable[[str], Iterable[Entity]],
+) -> Callable[[], None]:
+    """Add entities for objects of Virtual Machine Manager as they appear.
+
+    ``create`` returns the entities of one object (machine, host or storage).
+    Entities of objects that are no longer reported are removed, so the object
+    gets new entities if it shows up again. Returns the function that stops
+    the tracking; pass it to ``entry.async_on_unload``.
+    """
+    known: dict[str, list[Entity]] = {}
+
+    @callback
+    def _async_update() -> None:
+        if coordinator.data is None:
+            return  # No successful update yet.
+        current = set(get_ids(coordinator.data))
+        registry = er.async_get(coordinator.hass)
+        for object_id in set(known) - current:
+            for entity in known.pop(object_id):
+                # Already gone if its device (a virtual machine) was removed.
+                if entity.entity_id and registry.async_get(entity.entity_id):
+                    registry.async_remove(entity.entity_id)
+        new: list[Entity] = []
+        for object_id in current - set(known):
+            known[object_id] = list(create(object_id))
+            new.extend(known[object_id])
+        if new:
+            async_add_entities(new)
+
+    _async_update()
+    return coordinator.async_add_listener(_async_update)

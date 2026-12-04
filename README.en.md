@@ -15,6 +15,9 @@ Assistant user interface.
 **What the integration offers so far:**
 - The **NAS as a device** with model, serial number and DSM version
 - The sensors **Temperature**, **Installed memory** and **DSM version**
+- **Virtual Machine Manager** (selectable): every virtual machine as a device with status,
+  a switch to power it on and off and the button *Force power off*, plus hosts and
+  storages of the cluster
 
 ## Tested devices
 
@@ -67,7 +70,7 @@ appears with *Reconfigure*, pre-filled with the previous choice.
 | API group | Package | State |
 |---|---|---|
 | Download Station | Download Station | selectable, no entities yet |
-| Virtual Machine Manager | Virtual Machine Manager | selectable, no entities yet |
+| Virtual Machine Manager | Virtual Machine Manager | entities see [Virtual Machine Manager](#virtual-machine-manager) |
 
 The general system information (model, serial number, DSM version, temperature)
 is always read and is not a group.
@@ -85,6 +88,42 @@ asks for the new one.
 | Installed memory | Sensor (diagnostic) | in MiB |
 | DSM version | Sensor (diagnostic) | e.g. `DSM 7.2.2-72806 Update 4` |
 
+### Virtual Machine Manager
+
+Only with the API group *Virtual Machine Manager* turned on. It is based on Synology's
+official "Virtual Machine Manager API Guide". **So far only checked with automated
+tests, not on a real NAS** – try the switch on a non-critical virtual
+machine first.
+
+Every virtual machine is a device of its own below the NAS:
+
+| Entity | Type | Note |
+|---|---|---|
+| Status | Sensor | e.g. Running, Powered off, Booting, Shutting down, Crashed |
+| Power | Switch | On: power on. Off: shut down (the guest system shuts down cleanly) |
+| Force power off | Button | powers off immediately, like pulling the plug; unsaved data is lost |
+| Virtual CPUs | Sensor (diagnostic) | count |
+| Memory | Sensor (diagnostic) | in MiB |
+| Autostart | Sensor (diagnostic) | Off, Last state or On |
+
+Hosts and storages of the cluster are sensors of the NAS device; the name of the host or
+storage is part of the entity name:
+
+| Entity | Type | Note |
+|---|---|---|
+| VMM host *name* status | Sensor | Running, Inaccessible, Network warning, Control unavailable |
+| VMM host *name* free memory | Sensor | in MiB |
+| VMM host *name* free CPU threads | Sensor | count |
+| VMM storage *name* status | Sensor | e.g. Online, Degraded, Full |
+| VMM storage *name* used | Sensor | shown in GiB |
+| VMM storage *name* size | Sensor (diagnostic) | shown in GiB |
+
+New virtual machines, hosts and storages show up by themselves with the next update.
+If a virtual machine is deleted in Virtual Machine Manager, its device disappears
+with all entities; if it is renamed, the device name changes (a name you set yourself
+is kept). If Virtual Machine Manager rejects an action, Home Assistant shows the reason
+with the error code, for example not enough memory on the host.
+
 ## Icons
 
 The integration logo is in `custom_components/syno_extended/brand/` and is
@@ -99,7 +138,7 @@ the data regularly. Adjustable under *⋮ → Options*:
 
 | Option | Default | Note |
 |---|---|---|
-| Update interval | 60 s | min. 30 s |
+| Update interval | 60 s | min. 30 s; also applies to Virtual Machine Manager (three requests per update) |
 
 The connection follows Synology's "DSM Login Web API Guide": the integration
 first asks where the required APIs live and which versions the NAS supports
