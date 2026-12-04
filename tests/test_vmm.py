@@ -204,10 +204,28 @@ async def test_power_switch_and_button(
     assert hass.states.get(STATUS).state == "shutting_down"
     assert hass.states.get(POWER).state == STATE_ON
 
+    # The state is fetched once more a few seconds later, not only at the
+    # next interval: the machine has shut down by then.
+    mock_api["vmm_guests"].return_value = [
+        replace(VM_RUNNING, status="shutdown"),
+        VM_OFF,
+    ]
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(POWER).state == STATE_OFF
+
+    mock_api["vmm_guests"].return_value = [
+        replace(VM_RUNNING, status="shutdown"),
+        replace(VM_OFF, status="preparing"),
+    ]
     await hass.services.async_call(
         "switch", "turn_on", {"entity_id": "switch.debian_power"}, blocking=True
     )
     mock_api["vmm_guest_action"].assert_awaited_with("guest-2", "poweron")
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    # A machine that is being prepared for its start counts as on.
+    assert hass.states.get("switch.debian_power").state == STATE_ON
 
     await hass.services.async_call(
         "button", "press", {"entity_id": FORCE_OFF}, blocking=True
@@ -349,10 +367,16 @@ async def test_update_errors(
     # All three lists refused: the update fails.
     for key in ("vmm_guests", "vmm_hosts", "vmm_storages"):
         mock_api[key].side_effect = SynoApiError("failed")
+    caplog.clear()
     await _poll(hass)
     assert hass.states.get(STATUS).state == STATE_UNAVAILABLE
     diagnostics = await async_get_config_entry_diagnostics(hass, vmm_entry)
     assert diagnostics["vmm_coordinator"]["last_update_success"] is False
+    assert caplog.text.count("list of hosts failed") == 1
+    # Also logged once if every update fails completely.
+    caplog.clear()
+    await _poll(hass)
+    assert "list of" not in caplog.text
     for key in ("vmm_hosts", "vmm_storages"):
         mock_api[key].side_effect = None
 

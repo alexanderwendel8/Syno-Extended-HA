@@ -11,9 +11,10 @@ from datetime import timedelta
 import logging
 from typing import TYPE_CHECKING
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import (
@@ -32,6 +33,10 @@ if TYPE_CHECKING:
     from . import SynoExtendedConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
+
+# A virtual machine needs a moment to change its state after a request: fetch
+# the data once more after this many seconds instead of at the next interval.
+VMM_FOLLOW_UP_SECONDS = 10
 
 
 class SynoSystemCoordinator(DataUpdateCoordinator[SynoSystemInfo]):
@@ -109,6 +114,34 @@ class SynoVmmCoordinator(DataUpdateCoordinator[SynoVmmData]):
         self.serial = serial
         # Registry ID of the NAS device, parent of the virtual machines.
         self.nas_device_id = nas_device_id
+        # Lists whose failure is already in the log, so that it is logged once
+        # and not at every update.
+        self._reported: set[str] = set()
+        self._cancel_follow_up: CALLBACK_TYPE | None = None
+
+    async def async_refresh_after_change(self) -> None:
+        """Fetch the data now and once more shortly after a change request.
+
+        Right after the request the NAS often still reports the old state.
+        """
+        await self.async_request_refresh()
+        if self._cancel_follow_up:
+            self._cancel_follow_up()
+
+        async def _refresh(_now: object) -> None:
+            self._cancel_follow_up = None
+            await self.async_request_refresh()
+
+        self._cancel_follow_up = async_call_later(
+            self.hass, VMM_FOLLOW_UP_SECONDS, _refresh
+        )
+
+    async def async_shutdown(self) -> None:
+        """Cancel a pending follow-up when the entry is unloaded."""
+        if self._cancel_follow_up:
+            self._cancel_follow_up()
+            self._cancel_follow_up = None
+        await super().async_shutdown()
 
     async def _async_update_data(self) -> SynoVmmData:
         """Fetch virtual machines, hosts and storages, one after the other.
@@ -124,18 +157,21 @@ class SynoVmmCoordinator(DataUpdateCoordinator[SynoVmmData]):
             kind: str, request: Awaitable[list[T]]
         ) -> dict[str, T]:
             try:
-                return {item.id: item for item in await request}
+                items = {item.id: item for item in await request}
             except SynoInvalidAuth as err:
                 raise ConfigEntryAuthFailed(str(err)) from err
             except SynoCannotConnect as err:
                 raise UpdateFailed(str(err)) from err
             except SynoApiError as err:
                 failed[kind] = str(err)
-                if previous is None or kind not in previous.failed:
+                if kind not in self._reported:
+                    self._reported.add(kind)
                     _LOGGER.warning(
                         "Virtual Machine Manager: list of %s failed: %s", kind, err
                     )
                 return getattr(previous, kind) if previous else {}
+            self._reported.discard(kind)
+            return items
 
         data = SynoVmmData(
             guests=await fetch("guests", self.client.async_get_vmm_guests()),

@@ -8,7 +8,7 @@ All notable changes to this integration. New entries first go under
 ## Unreleased
 
 Skeleton of the integration, taken over from the structure of UniFi Network Extended.
-**So far only checked with automated tests, not on a real Synology NAS.**
+**So far tested on a single Synology NAS (DS718+ with DSM 7.4.1).**
 
 ### New
 
@@ -64,8 +64,17 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
   (on a real NAS: error code 402) also blocked hosts and storages. The lists are now
   fetched one after the other instead of at the same time; which list fails with which
   error code is written once as a warning to the log and to the diagnostics.
+- Virtual Machine Manager: if the NAS refuses all three lists, the warning was written to
+  the log again at every update (three times per minute). It now appears once, until the
+  list works again.
 - Fixed the warning of Home Assistant 2026.12 about the deprecated unpacking of
   `DeviceInfo` when the NAS device is created.
+- Virtual Machine Manager: after powering on, the NAS first reports the state
+  "preparing"; the switch still showed the machine as off. The state now counts as
+  switched on, like "booting".
+- Virtual Machine Manager: after the switch, the button or the autostart select, the state
+  is fetched once more after 10 seconds. Until now the new state often only appeared at the
+  next regular update, because the NAS still reports the old one right after the request.
 
 ### Development
 
@@ -76,6 +85,9 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 
 ### Documentation
 
+- README: first tested device (DS718+ with DSM 7.4.1) and the requirement that Virtual
+  Machine Manager must be set up on the NAS (otherwise error code 402), plus the note that
+  shutting down with the switch depends on the guest system.
 - README and changelog in German and English, development rules in `CLAUDE.md`.
 - Index of the official Synology developer documentation in `docs/synology/` (list of
   documents, `SYNO.*` APIs with document and page, source URLs) and the script

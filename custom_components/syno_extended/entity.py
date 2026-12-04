@@ -150,7 +150,7 @@ class SynoVmEntity(CoordinatorEntity[SynoVmmCoordinator]):
                 translation_key="vmm_request_failed",
                 translation_placeholders={"name": name},
             ) from err
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_refresh_after_change()
 
 
 class SynoVmmObjectEntity[T: (SynoVmHost, SynoVmStorage)](

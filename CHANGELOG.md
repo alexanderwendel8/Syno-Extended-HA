@@ -8,7 +8,7 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 ## Unreleased
 
 Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Extended.
-**Bisher nur mit automatischen Tests geprüft, nicht an einem echten Synology NAS.**
+**Bisher an einem einzigen Synology NAS getestet (DS718+ mit DSM 7.4.1).**
 
 ### Neu
 
@@ -66,8 +66,17 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
   Die Listen werden jetzt nacheinander statt gleichzeitig abgerufen; welche Liste mit
   welchem Fehlercode scheitert, steht einmalig als Warnung im Protokoll und in den
   Diagnosedaten.
+- Virtual Machine Manager: Lehnt das NAS alle drei Listen ab, stand die Warnung dazu bei
+  jedem Abruf erneut im Protokoll (dreimal je Minute). Sie erscheint jetzt einmal, bis die
+  Liste wieder funktioniert.
 - Warnung von Home Assistant 2026.12 zum veralteten Entpacken von `DeviceInfo` beim
   Anlegen des NAS-Geräts behoben.
+- Virtual Machine Manager: Nach dem Einschalten meldet das NAS zunächst den Zustand
+  „wird vorbereitet“; der Schalter zeigte die Maschine dabei noch als ausgeschaltet. Der
+  Zustand zählt jetzt wie „bootet“ als eingeschaltet.
+- Virtual Machine Manager: Nach Schalter, Knopf oder Autostart-Auswahl wird der Zustand
+  nach 10 Sekunden noch einmal abgerufen. Bisher erschien der neue Zustand oft erst beim
+  nächsten regulären Abruf, weil das NAS direkt nach dem Befehl noch den alten meldet.
 
 ### Entwicklung
 
@@ -78,6 +87,9 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
 
 ### Dokumentation
 
+- README: erstes getestetes Gerät (DS718+ mit DSM 7.4.1) und die Voraussetzung, dass
+  Virtual Machine Manager auf dem NAS eingerichtet sein muss (sonst Fehlercode 402), dazu
+  der Hinweis, dass das Herunterfahren über den Schalter vom Gastsystem abhängt.
 - README und Changelog auf Deutsch und Englisch, Entwicklungsregeln in `CLAUDE.md`.
 - Index der offiziellen Synology-Entwicklerdokumentation unter `docs/synology/` (Dokumentliste,
   `SYNO.*`-APIs mit Dokument und Seite, Quell-URLs) und das Skript
