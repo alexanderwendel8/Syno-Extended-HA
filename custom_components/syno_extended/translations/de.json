@@ -240,7 +240,7 @@
         "name": "Arbeitsspeicherauslastung"
       },
       "project_status": {
-        "name": "Status",
+        "name": "Projektstatus",
         "state": {
           "running": "Läuft",
           "stopped": "Gestoppt",
@@ -248,7 +248,7 @@
         }
       },
       "project_containers": {
-        "name": "Container"
+        "name": "Projekt-Container"
       }
     },
     "switch": {
@@ -262,7 +262,7 @@
         "name": "Gestartet"
       },
       "project_running": {
-        "name": "Gestartet"
+        "name": "Projekt gestartet"
       }
     },
     "button": {

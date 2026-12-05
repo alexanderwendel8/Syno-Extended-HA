@@ -17,9 +17,9 @@ All notable changes to this integration. New entries first go under
   The DSM account presumably has to be an administrator. Environment variables, commands
   and labels of the containers are not read; the diagnostics only contain states and
   counts.
-- Container Manager: **Compose projects** (not yet checked on any NAS). If the NAS offers
-  `SYNO.Docker.Project`, every project is a device with the sensors Status and Containers
-  and the switch *Running*; the containers of a project hang below the project. The
+- Container Manager: **Compose projects** (checked on a DS718+ with one project). If the
+  NAS offers `SYNO.Docker.Project`, every project is a device with the sensors Project
+  status and Project containers and the switch *Project running*; the containers of a project hang below the project. The
   Compose file is not requested.
 
 ### Documentation

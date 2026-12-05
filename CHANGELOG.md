@@ -17,9 +17,9 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
   `SYNO.Docker.Container.Resource` wie die Oberfläche von DSM. Das DSM-Konto muss
   voraussichtlich Administrator sein. Umgebungsvariablen, Befehle und Labels der Container
   werden nicht ausgelesen; die Diagnosedaten enthalten nur Zustände und Anzahlen.
-- Container Manager: **Compose-Projekte** (noch an keinem NAS geprüft). Meldet das NAS
-  `SYNO.Docker.Project`, ist jedes Projekt ein Gerät mit den Sensoren Status und Container
-  und dem Schalter *Gestartet*; die Container eines Projekts hängen unter dem Projekt. Die
+- Container Manager: **Compose-Projekte** (an einer DS718+ mit einem Projekt geprüft).
+  Meldet das NAS `SYNO.Docker.Project`, ist jedes Projekt ein Gerät mit den Sensoren
+  Projektstatus und Projekt-Container und dem Schalter *Projekt gestartet*; die Container eines Projekts hängen unter dem Projekt. Die
   Compose-Datei wird nicht abgerufen.
 
 ### Dokumentation

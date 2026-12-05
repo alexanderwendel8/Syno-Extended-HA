@@ -240,7 +240,7 @@
         "name": "Memory usage"
       },
       "project_status": {
-        "name": "Status",
+        "name": "Project status",
         "state": {
           "running": "Running",
           "stopped": "Stopped",
@@ -248,7 +248,7 @@
         }
       },
       "project_containers": {
-        "name": "Containers"
+        "name": "Project containers"
       }
     },
     "switch": {
@@ -262,7 +262,7 @@
         "name": "Running"
       },
       "project_running": {
-        "name": "Running"
+        "name": "Project running"
       }
     },
     "button": {
