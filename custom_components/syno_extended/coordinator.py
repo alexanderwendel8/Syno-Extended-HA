@@ -25,6 +25,7 @@ from .api import (
     SynoDownloadStatistic,
     SynoDownloadTask,
     SynoInvalidAuth,
+    SynoPermissionDenied,
     SynoSystemInfo,
     SynoVmGuest,
     SynoVmHost,
@@ -166,11 +167,15 @@ class SynoVmmCoordinator(SynoGroupCoordinator[SynoVmmData]):
         ) -> dict[str, T]:
             try:
                 items = {item.id: item for item in await request}
-            except SynoInvalidAuth as err:
-                raise ConfigEntryAuthFailed(str(err)) from err
             except SynoCannotConnect as err:
                 raise UpdateFailed(str(err)) from err
             except SynoApiError as err:
+                # A new login does not help if the account lacks the permission
+                # for Virtual Machine Manager: that is a failure like any other.
+                if isinstance(err, SynoInvalidAuth) and not isinstance(
+                    err, SynoPermissionDenied
+                ):
+                    raise ConfigEntryAuthFailed(str(err)) from err
                 failed[kind] = str(err)
                 if kind not in self._reported:
                     self._reported.add(kind)
@@ -274,6 +279,11 @@ class SynoDownloadCoordinator(SynoGroupCoordinator[SynoDownloadData]):
                     else None
                 ),
             )
+        except SynoPermissionDenied as err:
+            # No new login: the permission has to be granted in DSM.
+            raise UpdateFailed(
+                "The account lacks the permission for Download Station"
+            ) from err
         except SynoInvalidAuth as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except SynoApiError as err:

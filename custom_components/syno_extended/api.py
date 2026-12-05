@@ -86,6 +86,17 @@ API_VERSIONS = {
     API_DS_STATISTIC: 1,
     API_DS_TASK: 1,
 }
+# "All Download Station APIs are required to log in with SYNO.API.Auth with
+# session=DownloadStation" (Download Station Web API, chapter 4). A real NAS
+# answered them in the general session with error code 105. APIs not listed
+# here use the general session (no session name).
+SESSION_DOWNLOAD_STATION = "DownloadStation"
+API_SESSIONS = {
+    API_DS_INFO: SESSION_DOWNLOAD_STATION,
+    API_DS_SCHEDULE: SESSION_DOWNLOAD_STATION,
+    API_DS_STATISTIC: SESSION_DOWNLOAD_STATION,
+    API_DS_TASK: SESSION_DOWNLOAD_STATION,
+}
 # SynoToken and device token exist since version 6 of SYNO.API.Auth.
 AUTH_VERSION_TOKENS = 6
 
@@ -205,6 +216,18 @@ class SynoInvalidAuth(SynoApiError):
 
 class SynoOtpRequired(SynoInvalidAuth):
     """Raised when DSM asks for a 2-factor code (or a new one)."""
+
+
+class SynoPermissionDenied(SynoInvalidAuth):
+    """The account may log in but lacks the permission for an API.
+
+    Error code 105 of a request, or a login for the session of a package
+    that DSM denies. A new password does not help: the permission has to be
+    granted in DSM.
+    """
+
+    def __init__(self) -> None:
+        super().__init__("permission_denied")
 
 
 class SynoResponseError(SynoApiError):
@@ -498,8 +521,8 @@ class SynoApiClient:
         self._password = password
         self._verify_ssl = verify_ssl
         self._device_id = device_id
-        self._sid: str | None = None
-        self._syno_token: str | None = None
+        # Session name (None: general session) -> session ID and SynoToken.
+        self._sessions: dict[str | None, tuple[str, str | None]] = {}
         self._apis: dict[str, SynoApiInfo] = {}
 
     @property
@@ -609,14 +632,18 @@ class SynoApiClient:
             raise SynoResponseError(f"{API_INFO}: unexpected response")
         return {api for api in apis if isinstance(data.get(api), Mapping)}
 
-    async def async_login(self, otp_code: str | None = None) -> None:
+    async def async_login(
+        self, otp_code: str | None = None, session: str | None = None
+    ) -> None:
         """Open a session (step 2).
 
         ``SYNO.API.Auth``, method ``login``. With ``otp_code`` DSM is asked for
         a device token; the device ID is then available as ``device_id`` and
-        must be stored, it replaces the code at later logins.
+        must be stored, it replaces the code at later logins. ``session`` is
+        the "login session name for DSM applications" some packages require
+        (see ``API_SESSIONS``); without it the general session is opened.
         """
-        self._sid = self._syno_token = None
+        self._sessions.pop(session, None)
         if not self._apis:
             await self._async_discover()
         auth = self._api(API_AUTH)
@@ -629,6 +656,8 @@ class SynoApiClient:
             # Session ID in the response instead of a cookie.
             "format": "sid",
         }
+        if session:
+            params["session"] = session
         with_tokens = auth.version >= AUTH_VERSION_TOKENS
         if with_tokens:
             params["enable_syno_token"] = "yes"
@@ -648,45 +677,58 @@ class SynoApiClient:
                 raise
             if reason == "otp_required":
                 raise SynoOtpRequired(reason) from err
+            if reason == "permission_denied" and session:
+                # The account works, it only may not use this package.
+                raise SynoPermissionDenied from err
             raise SynoInvalidAuth(reason) from err
         sid = _field(data, "sid", str) if isinstance(data, Mapping) else None
         if not sid:
             raise SynoResponseError(f"{API_AUTH}: no session ID in response")
-        self._sid = sid
-        # Optional: only returned if DSM protects against CSRF.
-        self._syno_token = _field(data, "synotoken", str) or None
+        # The SynoToken is optional: only returned if DSM protects against CSRF.
+        self._sessions[session] = (sid, _field(data, "synotoken", str) or None)
         if otp_code and with_tokens and (did := _field(data, "did", str)):
             self._device_id = did
 
-    def _session_params(self) -> dict[str, str]:
+    def _session_params(self, session: str | None = None) -> dict[str, str]:
         """Return session ID and, if DSM issued one, the SynoToken."""
-        params: dict[str, str] = {"_sid": self._sid or ""}
-        if self._syno_token:
-            params["SynoToken"] = self._syno_token
+        sid, syno_token = self._sessions[session]
+        params: dict[str, str] = {"_sid": sid}
+        if syno_token:
+            params["SynoToken"] = syno_token
         return params
 
     async def async_logout(self) -> None:
-        """Close the session, if there is one (step 4).
+        """Close all open sessions (step 4).
 
-        ``SYNO.API.Auth``, method ``logout``.
+        ``SYNO.API.Auth``, method ``logout``. Every session is tried; the
+        last error is raised afterwards.
         """
-        if self._sid is None:
-            return
-        auth = self._apis[API_AUTH]
-        params = {
-            "api": API_AUTH,
-            "version": auth.version,
-            "method": "logout",
-        }
-        session_params = self._session_params()
-        self._sid = self._syno_token = None
-        await self._async_request(auth.path, params, session_params)
+        error: SynoApiError | None = None
+        for session in list(self._sessions):
+            params: dict[str, Any] = {
+                "api": API_AUTH,
+                "version": self._apis[API_AUTH].version,
+                "method": "logout",
+            }
+            if session:
+                params["session"] = session
+            session_params = self._session_params(session)
+            del self._sessions[session]
+            try:
+                await self._async_request(
+                    self._apis[API_AUTH].path, params, session_params
+                )
+            except SynoApiError as err:
+                error = err
+        if error:
+            raise error
 
     async def _async_call(self, api: str, method: str, **params: Any) -> Any:
         """Call an API method in the session (step 3); log in (again) if needed."""
+        session = API_SESSIONS.get(api)
         for attempt in range(2):
-            if self._sid is None:
-                await self.async_login()
+            if session not in self._sessions:
+                await self.async_login(session=session)
             info = self._api(api)
             # "use the JSON encoder for all other parameter values"
             encoded = (
@@ -703,16 +745,16 @@ class SynoApiClient:
                         "method": method,
                         **encoded,
                     },
-                    self._session_params(),
+                    self._session_params(session),
                 )
             except SynoErrorCode as err:
                 if err.code == ERROR_NO_PERMISSION:
-                    raise SynoInvalidAuth("permission_denied") from err
+                    raise SynoPermissionDenied from err
                 if err.code not in SESSION_ERRORS or attempt:
                     raise
                 # Session expired or was closed by DSM: log in once more.
                 _LOGGER.debug("Session is no longer valid, logging in again")
-                self._sid = self._syno_token = None
+                del self._sessions[session]
         raise AssertionError("unreachable")  # pragma: no cover
 
     async def async_get_system_info(self) -> SynoSystemInfo:

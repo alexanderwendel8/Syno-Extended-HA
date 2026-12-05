@@ -156,6 +156,10 @@ Nur mit eingeschalteter API-Gruppe *Download Station*. Grundlage ist die offizie
 „Download Station Web API“ von Synology. **Bisher nur mit automatischen Tests geprüft,
 noch nicht an einem echten NAS.**
 
+**Voraussetzung:** Das DSM-Konto braucht die Anwendungsberechtigung für Download Station
+(DSM: *Systemsteuerung → Benutzer und Gruppe → Konto bearbeiten → Anwendungen*). Fehlt
+sie, sind die Entitäten nicht verfügbar und der Grund steht im Protokoll.
+
 Alle Entitäten gehören zum NAS-Gerät. Gezählt werden die Aufgaben, die das DSM-Konto in
 Download Station sieht. Titel, Adressen und Besitzer der Aufgaben liest die Integration
 nicht aus.
