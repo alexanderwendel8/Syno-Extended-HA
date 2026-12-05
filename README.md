@@ -17,6 +17,9 @@ Custom Integration für Home Assistant, die ein Synology NAS über die
 - **Virtual Machine Manager** (wählbar): jede virtuelle Maschine als Gerät mit Status,
   Schalter zum Ein- und Ausschalten, Knopf *Ausschalten erzwingen* und Auswahl
   *Autostart*, dazu Hosts und Speicher des Clusters mit Auslastung
+- **Container Manager** (wählbar, **noch an keinem NAS geprüft**): jeder Container als
+  Gerät mit Status, CPU- und Arbeitsspeicherauslastung, Schalter zum Starten und Stoppen
+  und Knopf *Neu starten*
 
 ## Getestete Geräte
 
@@ -35,7 +38,8 @@ dazu von Download Station die Abfragen, der Schalter *Zeitplan*, die Aktion
 *alle fortsetzen* sowie die Zählung von bis zu zwei Aufgaben (wartend, pausiert, lädt,
 abgeschlossen).
 Nicht geprüft sind 2-Faktor-Authentifizierung sowie von Download Station die Zustände
-„Seeding“ und „Fehler“ und andere Adressarten als HTTPS.
+„Seeding“ und „Fehler“ und andere Adressarten als HTTPS. Die API-Gruppe Container Manager
+ist noch an keinem NAS geprüft.
 
 ## Voraussetzungen
 
@@ -79,6 +83,7 @@ erscheint bei *Neu konfigurieren*, vorbelegt mit der bisherigen Auswahl.
 
 | API-Gruppe | Paket | Stand |
 |---|---|---|
+| Container Manager | Container Manager (früher Docker) | Entitäten siehe [Container Manager](#container-manager); noch an keinem NAS geprüft |
 | Download Station | Download Station | Entitäten siehe [Download Station](#download-station) |
 | Virtual Machine Manager | Virtual Machine Manager | Entitäten siehe [Virtual Machine Manager](#virtual-machine-manager) |
 
@@ -154,6 +159,38 @@ Wird eine virtuelle Maschine in Virtual Machine Manager gelöscht, verschwindet 
 mit allen Entitäten; wird sie umbenannt, ändert sich der Gerätename (ein selbst vergebener
 Name bleibt). Lehnt Virtual Machine Manager eine Aktion ab, zeigt Home Assistant den Grund
 mit dem Fehlercode an, zum Beispiel zu wenig Arbeitsspeicher auf dem Host.
+
+### Container Manager
+
+Nur mit eingeschalteter API-Gruppe *Container Manager*. **Diese Gruppe ist noch an keinem
+NAS geprüft.** Für Container Manager hat Synology keine API-Dokumentation veröffentlicht;
+die Integration nutzt die Schnittstelle, die auch die Oberfläche von DSM verwendet
+(`SYNO.Docker.Container`, siehe
+[`docs/synology/container-manager-api.md`](docs/synology/container-manager-api.md)). Sie
+kann sich mit einer neuen Version von Container Manager ändern.
+
+**Voraussetzung:** Das DSM-Konto muss voraussichtlich zur Gruppe der Administratoren
+gehören. Reicht die Berechtigung nicht, sind die Entitäten nicht verfügbar und der Grund
+steht im Protokoll.
+
+Jeder Container ist ein eigenes Gerät unterhalb des NAS, benannt nach dem Container.
+Umgebungsvariablen, Befehle und Labels der Container liest die Integration nicht aus.
+
+| Entität | Typ | Hinweis |
+|---|---|---|
+| Status | Sensor | Läuft, Beendet, Startet neu, Pausiert, Erstellt, Defekt oder Gestoppt |
+| CPU-Auslastung | Sensor | in %; unbekannt, solange der Container nicht läuft |
+| Belegter Arbeitsspeicher | Sensor | Anzeige in MiB; unbekannt, solange der Container nicht läuft |
+| Arbeitsspeicherauslastung | Sensor | in %; unbekannt, solange der Container nicht läuft |
+| Image | Sensor (Diagnose) | z. B. `pihole/pihole:latest` |
+| Gestartet | Schalter | startet und stoppt den Container |
+| Neu starten | Knopf | startet den Container neu |
+
+Neue Container erscheinen beim nächsten Abruf von selbst. Wird ein Container gelöscht
+oder umbenannt, verschwindet sein Gerät mit allen Entitäten; unter dem neuen Namen
+entsteht ein neues Gerät. Starten, Stoppen und Neustarten dauern so lange, wie der
+Container dafür braucht (bis zu zwei Minuten). Lehnt Container Manager eine Aktion ab,
+zeigt Home Assistant den Fehlercode an.
 
 ### Download Station
 
@@ -233,7 +270,7 @@ Daten daher regelmäßig ab. Unter *⋮ → Optionen* einstellbar:
 
 | Option | Standard | Hinweis |
 |---|---|---|
-| Abrufintervall | 60 s | min. 30 s; gilt auch für Virtual Machine Manager (drei Anfragen je Abruf) |
+| Abrufintervall | 60 s | min. 30 s; gilt auch für Virtual Machine Manager (drei Anfragen je Abruf) und Container Manager (zwei Anfragen je Abruf) |
 
 Der Verbindungsaufbau folgt dem „DSM Login Web API Guide“ von Synology: Die
 Integration fragt zuerst ab, wo die benötigten APIs liegen und welche Versionen

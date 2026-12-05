@@ -17,6 +17,9 @@ Assistant user interface.
 - **Virtual Machine Manager** (selectable): every virtual machine as a device with status,
   a switch to power it on and off, the button *Force power off* and the select
   *Autostart*, plus hosts and storages of the cluster with their usage
+- **Container Manager** (selectable, **not yet checked on any NAS**): every container as a
+  device with status, CPU and memory usage, a switch to start and stop it and the button
+  *Restart*
 
 ## Tested devices
 
@@ -34,7 +37,8 @@ the queries, the *schedule* switch, the action *Add download* with an HTTPS addr
 buttons *pause all* and *resume all* and the counting of up to two tasks (waiting, paused,
 downloading, finished).
 Not checked are 2-factor authentication and, for Download Station, the states "seeding"
-and "error" and address types other than HTTPS.
+and "error" and address types other than HTTPS. The API group Container Manager has not
+been checked on any NAS yet.
 
 ## Requirements
 
@@ -77,6 +81,7 @@ appears with *Reconfigure*, pre-filled with the previous choice.
 
 | API group | Package | State |
 |---|---|---|
+| Container Manager | Container Manager (formerly Docker) | entities see [Container Manager](#container-manager); not yet checked on any NAS |
 | Download Station | Download Station | entities see [Download Station](#download-station) |
 | Virtual Machine Manager | Virtual Machine Manager | entities see [Virtual Machine Manager](#virtual-machine-manager) |
 
@@ -152,6 +157,38 @@ If a virtual machine is deleted in Virtual Machine Manager, its device disappear
 with all entities; if it is renamed, the device name changes (a name you set yourself
 is kept). If Virtual Machine Manager rejects an action, Home Assistant shows the reason
 with the error code, for example not enough memory on the host.
+
+### Container Manager
+
+Only with the API group *Container Manager* turned on. **This group has not been checked
+on any NAS yet.** Synology has published no API documentation for Container Manager; the
+integration uses the interface the DSM user interface itself uses
+(`SYNO.Docker.Container`, see
+[`docs/synology/container-manager-api.md`](docs/synology/container-manager-api.md)). It
+can change with a new version of Container Manager.
+
+**Requirement:** The DSM account presumably has to belong to the administrators group.
+If the permission is not sufficient, the entities are unavailable and the reason is in
+the log.
+
+Every container is a device of its own below the NAS, named after the container. The
+integration does not read environment variables, commands or labels of the containers.
+
+| Entity | Type | Note |
+|---|---|---|
+| Status | Sensor | Running, Exited, Restarting, Paused, Created, Dead or Stopped |
+| CPU usage | Sensor | in %; unknown while the container is not running |
+| Memory used | Sensor | shown in MiB; unknown while the container is not running |
+| Memory usage | Sensor | in %; unknown while the container is not running |
+| Image | Sensor (diagnostic) | e.g. `pihole/pihole:latest` |
+| Running | Switch | starts and stops the container |
+| Restart | Button | restarts the container |
+
+New containers show up by themselves with the next update. If a container is deleted or
+renamed, its device disappears with all entities; a new device is created under the new
+name. Starting, stopping and restarting take as long as the container needs for it (up
+to two minutes). If Container Manager rejects an action, Home Assistant shows the error
+code.
 
 ### Download Station
 
@@ -231,7 +268,7 @@ the data regularly. Adjustable under *⋮ → Options*:
 
 | Option | Default | Note |
 |---|---|---|
-| Update interval | 60 s | min. 30 s; also applies to Virtual Machine Manager (three requests per update) |
+| Update interval | 60 s | min. 30 s; also applies to Virtual Machine Manager (three requests per update) and Container Manager (two requests per update) |
 
 The connection follows Synology's "DSM Login Web API Guide": the integration
 first asks where the required APIs live and which versions the NAS supports

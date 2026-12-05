@@ -7,6 +7,7 @@ from PIL import Image
 import yaml
 
 from custom_components.syno_extended.api import (
+    DOCKER_CONTAINER_STATES,
     VMM_AUTORUN,
     VMM_ERRORS,
     VMM_GUEST_STATES,
@@ -14,12 +15,14 @@ from custom_components.syno_extended.api import (
     VMM_STORAGE_STATES,
 )
 from custom_components.syno_extended.button import (
+    CONTAINER_RESTART,
     DOWNLOAD_BUTTONS,
     VM_FORCE_POWER_OFF,
 )
 from custom_components.syno_extended.const import API_GROUPS
 from custom_components.syno_extended.select import VM_AUTOSTART
 from custom_components.syno_extended.sensor import (
+    CONTAINER_SENSORS,
     DOWNLOAD_SENSORS,
     SYSTEM_SENSORS,
     VM_SENSORS,
@@ -30,7 +33,12 @@ from custom_components.syno_extended.services import (
     ADD_DOWNLOAD_SCHEMA,
     SERVICE_ADD_DOWNLOAD,
 )
-from custom_components.syno_extended.switch import DOWNLOAD_SCHEDULE, VM_POWER
+from custom_components.syno_extended.switch import (
+    CONTAINER_ON_STATES,
+    CONTAINER_RUNNING,
+    DOWNLOAD_SCHEDULE,
+    VM_POWER,
+)
 
 ALL_SENSORS = (
     *SYSTEM_SENSORS,
@@ -38,6 +46,7 @@ ALL_SENSORS = (
     *VMM_HOST_SENSORS,
     *VMM_STORAGE_SENSORS,
     *DOWNLOAD_SENSORS,
+    *CONTAINER_SENSORS,
 )
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "syno_extended"
@@ -160,6 +169,33 @@ def test_actions_are_described() -> None:
             assert set(texts["fields"]) == names
             for field in texts["fields"].values():
                 assert field["name"] and field["description"]
+
+
+def test_container_manager_translations() -> None:
+    """States, switch, button and error messages of containers are translated."""
+    icons = json.loads((COMPONENT / "icons.json").read_text())["entity"]
+    assert icons["switch"][CONTAINER_RUNNING.translation_key]["default"]
+    assert set(DOCKER_CONTAINER_STATES) >= CONTAINER_ON_STATES
+    for language in LANGUAGES:
+        strings = json.loads((COMPONENT / language).read_text(encoding="utf-8"))
+        entity = strings["entity"]
+        assert entity["switch"][CONTAINER_RUNNING.translation_key]["name"]
+        assert entity["button"][CONTAINER_RESTART.translation_key]["name"]
+        assert set(entity["sensor"]["container_status"]["state"]) == set(
+            DOCKER_CONTAINER_STATES
+        )
+        messages = {
+            key: message["message"]
+            for key, message in strings["exceptions"].items()
+            if key.startswith("container_")
+        }
+        assert set(messages) == {
+            "container_start_failed",
+            "container_refused",
+            "container_request_failed",
+        }
+        for message in messages.values():
+            assert "{name}" in message
 
 
 def test_api_groups_are_translated() -> None:

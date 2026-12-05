@@ -102,6 +102,28 @@
       },
       "download_version": {
         "default": "mdi:download-box-outline"
+      },
+      "container_status": {
+        "default": "mdi:docker",
+        "state": {
+          "exited": "mdi:stop-circle-outline",
+          "stopped": "mdi:stop-circle-outline",
+          "created": "mdi:stop-circle-outline",
+          "dead": "mdi:alert-circle-outline",
+          "paused": "mdi:pause-circle-outline"
+        }
+      },
+      "container_image": {
+        "default": "mdi:package-variant-closed"
+      },
+      "container_cpu_usage": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "container_memory_used": {
+        "default": "mdi:memory"
+      },
+      "container_memory_usage": {
+        "default": "mdi:memory"
       }
     },
     "switch": {
@@ -113,6 +135,9 @@
       },
       "download_schedule": {
         "default": "mdi:calendar-clock"
+      },
+      "container_running": {
+        "default": "mdi:docker"
       }
     },
     "button": {

@@ -7,6 +7,17 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+### New
+
+- API group **Container Manager** (selectable, **not yet checked on any NAS**): every
+  container is a device below the NAS with the sensors Status, CPU usage, Memory used,
+  Memory usage and Image, the switch *Running* (start and stop) and the button *Restart*.
+  There is no official API documentation for Container Manager; the integration uses
+  `SYNO.Docker.Container` and `SYNO.Docker.Container.Resource` like the DSM user interface.
+  The DSM account presumably has to be an administrator. Environment variables, commands
+  and labels of the containers are not read; the diagnostics only contain states and
+  counts.
+
 ### Documentation
 
 - README: the tested version is now 0.1.0; switches, buttons and the action were checked

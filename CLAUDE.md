@@ -30,7 +30,7 @@
   schwärzen. Fehlermeldungen nennen Felder und Fehlercodes, keine Werte.
 - Ein Config Entry je NAS; die Seriennummer ist die Unique ID.
 - **API-Gruppen:** Funktionen jenseits der Systeminformationen gehören zu einer Gruppe aus
-  `const.API_GROUPS` (bisher Download Station, Virtual Machine Manager). Der Schritt
+  `const.API_GROUPS` (bisher Container Manager, Download Station, Virtual Machine Manager). Der Schritt
   `api_groups` im Config Flow (Ersteinrichtung und Neu konfigurieren) bietet nur Gruppen an,
   deren Erkennungs-API das NAS laut `SYNO.API.Info` hat; die Auswahl steht in
   `entry.data["api_groups"]` und zur Laufzeit in `entry.runtime_data.api_groups`.
@@ -38,7 +38,8 @@
   Umgesetzt ist Virtual Machine Manager nach dem „Virtual Machine Manager API Guide“
   (`docs/synology/text/virtual-machine-manager-api.md`): `SynoVmmCoordinator`, Geräte je
   virtueller Maschine, Hilfsfunktion `async_add_vmm_entities` für Objekte, die kommen und
-  gehen. Zustände und Fehlercodes stehen als Tabellen in `api.py` (`VMM_*`).
+  gehen (allgemein: `async_add_object_entities`). Zustände und Fehlercodes stehen als
+  Tabellen in `api.py` (`VMM_*`).
   Download Station folgt der „Download Station Web API“
   (`docs/synology/text/download-station-web-api.md`): `SynoDownloadCoordinator`, alle
   Entitäten am NAS-Gerät (`SynoDownloadEntity`), Zustände der Aufgaben in `api.py`
@@ -49,6 +50,12 @@
   löst keine erneute Anmeldung aus. Aktionen (bisher `syno_extended.add_download`) stehen in
   `services.py` und werden in `async_setup` registriert; Name und Felder in `services.yaml`,
   `strings.json` (`services`) und beiden Übersetzungen, Symbol in `icons.json`.
+  Container Manager (`SYNO.Docker.*`) ist nicht offiziell dokumentiert; Grundlage ist
+  `docs/synology/container-manager-api.md`, dort neue Erkenntnisse vom echten NAS
+  nachtragen. `SynoContainerCoordinator`, Geräte je Container (Kennung ist der Name,
+  `SynoContainerEntity`), Zustände in `api.py` (`DOCKER_*`). Umgebungsvariablen, Befehle,
+  Labels und Compose-Inhalte von Containern weder speichern noch loggen noch in
+  Diagnosedaten ausgeben; Diagnosedaten nennen auch keine Namen und Images.
   Neue Gruppe: Schlüssel und Erkennungs-API in `const.py`, Name unter `selector.api_groups`
   in `strings.json` und beiden Übersetzungen, Tabelle im README (beide Sprachen).
 - Tests: `pytest` (siehe `requirements_test.txt`). Die CI (`.github/workflows/tests.yml`)

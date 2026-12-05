@@ -64,6 +64,10 @@ API_DS_INFO = "SYNO.DownloadStation.Info"
 API_DS_SCHEDULE = "SYNO.DownloadStation.Schedule"
 API_DS_STATISTIC = "SYNO.DownloadStation.Statistic"
 API_DS_TASK = "SYNO.DownloadStation.Task"
+# Container Manager (formerly Docker). Synology publishes no documentation for
+# these APIs; see docs/synology/container-manager-api.md for what is known.
+API_DOCKER_CONTAINER = "SYNO.Docker.Container"
+API_DOCKER_RESOURCE = "SYNO.Docker.Container.Resource"
 
 # "The location of SYNO.API.Info is fixed" (guide, "Making API Requests").
 API_INFO_PATH = "entry.cgi"
@@ -86,6 +90,8 @@ API_VERSIONS = {
     API_DS_STATISTIC: 1,
     # "uri" of the method "create" exists since version 3.
     API_DS_TASK: 3,
+    API_DOCKER_CONTAINER: 1,
+    API_DOCKER_RESOURCE: 1,
 }
 # "All Download Station APIs are required to log in with SYNO.API.Auth with
 # session=DownloadStation" (Download Station Web API, chapter 4). A real NAS
@@ -210,6 +216,25 @@ DS_TASK_ERRORS = {
 }
 
 
+# Container Manager: "State.Status" of a container as Docker reports it, plus
+# "stopped", the coarse state of DSM, if Docker's state is missing.
+DOCKER_CONTAINER_STATES = (
+    "running",
+    "exited",
+    "restarting",
+    "paused",
+    "created",
+    "dead",
+    "stopped",
+)
+DOCKER_CONTAINER_ACTIONS = ("start", "stop", "restart")
+# Start, stop and restart only answer once the container has changed its
+# state, which takes several seconds.
+DOCKER_ACTION_TIMEOUT = aiohttp.ClientTimeout(total=120)
+# The container could not be started (known from open-source clients only).
+DOCKER_ERROR_START_FAILED = 1301
+
+
 class SynoApiError(Exception):
     """Base error for the DSM API client."""
 
@@ -285,6 +310,18 @@ class SynoDownloadTaskError(SynoApiError):
             f"Download Station refused {count} task(s) with error code(s) "
             + ", ".join(str(code) for code in self.codes)
         )
+
+
+class SynoContainerError(SynoApiError):
+    """Container Manager refused an action for a container.
+
+    ``code`` is the error code of DSM. There is no official list; only
+    ``DOCKER_ERROR_START_FAILED`` is known.
+    """
+
+    def __init__(self, code: int) -> None:
+        super().__init__(f"Container Manager failed with error code {code}")
+        self.code = code
 
 
 class SynoDownloadCreateError(SynoApiError):
@@ -531,6 +568,71 @@ class SynoDownloadTask:
         return cls(id=data["id"], status=data["status"])
 
 
+@dataclass(frozen=True, slots=True)
+class SynoContainer:
+    """A container (``SYNO.Docker.Container``, ``list``).
+
+    Only what the entities need. Environment variables, command and labels
+    of a container can hold secrets and are not kept.
+    """
+
+    # Actions take the name; it also identifies the container.
+    name: str
+    # See DOCKER_CONTAINER_STATES.
+    status: str
+    image: str | None = None
+    # True if the container belongs to a Synology package.
+    is_package: bool | None = None
+
+    @classmethod
+    def from_api(cls, data: Any) -> SynoContainer:
+        """Create from an entry of ``containers``."""
+        if not isinstance(data, Mapping):
+            raise SynoResponseError("container is not an object")
+        name = _field(data, "name", str)
+        if not name:
+            raise SynoResponseError("container without name")
+        state = _field(data, "State", Mapping)
+        status = _field(state, "Status", str) if state else None
+        if status not in DOCKER_CONTAINER_STATES:
+            # The coarse state of DSM: "running" or "stopped".
+            status = _field(data, "status", str)
+        if not status:
+            raise SynoResponseError("container without status")
+        return cls(
+            name=name,
+            status=status,
+            image=_field(data, "image", str),
+            is_package=_field(data, "is_package", bool),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SynoContainerResource:
+    """Load of a container (``SYNO.Docker.Container.Resource``, ``get``)."""
+
+    name: str
+    # Presumably percent; the unit is not documented.
+    cpu: float | None = None
+    memory_bytes: int | None = None
+    memory_percent: float | None = None
+
+    @classmethod
+    def from_api(cls, data: Any) -> SynoContainerResource:
+        """Create from an entry of ``resources``."""
+        if not isinstance(data, Mapping):
+            raise SynoResponseError("resource is not an object")
+        name = _field(data, "name", str)
+        if not name:
+            raise SynoResponseError("resource without name")
+        return cls(
+            name=name,
+            cpu=_field(data, "cpu", (int, float)),
+            memory_bytes=_field(data, "memory", int),
+            memory_percent=_field(data, "memoryPercent", (int, float)),
+        )
+
+
 class SynoApiClient:
     """Client for the DSM Web API of one NAS."""
 
@@ -565,6 +667,7 @@ class SynoApiClient:
         path: str,
         params: Mapping[str, Any],
         session_params: Mapping[str, str] | None = None,
+        timeout: aiohttp.ClientTimeout = REQUEST_TIMEOUT,
     ) -> Any:
         """Send one request and return the ``data`` of a successful response.
 
@@ -583,7 +686,7 @@ class SynoApiClient:
             request = self._session.get(
                 url,
                 params={**params, **(session_params or {})},
-                timeout=REQUEST_TIMEOUT,
+                timeout=timeout,
                 ssl=ssl,
             )
         else:
@@ -591,7 +694,7 @@ class SynoApiClient:
                 url,
                 data=params,
                 params=session_params,
-                timeout=REQUEST_TIMEOUT,
+                timeout=timeout,
                 ssl=ssl,
             )
         try:
@@ -769,7 +872,14 @@ class SynoApiClient:
         if error:
             raise error
 
-    async def _async_call(self, api: str, method: str, **params: Any) -> Any:
+    async def _async_call(
+        self,
+        api: str,
+        method: str,
+        *,
+        timeout: aiohttp.ClientTimeout = REQUEST_TIMEOUT,
+        **params: Any,
+    ) -> Any:
         """Call an API method in the session (step 3); log in (again) if needed."""
         session = API_SESSIONS.get(api)
         for attempt in range(2):
@@ -792,6 +902,7 @@ class SynoApiClient:
                         **encoded,
                     },
                     self._session_params(session),
+                    timeout,
                 )
             except SynoErrorCode as err:
                 if err.code == ERROR_NO_PERMISSION:
@@ -1014,6 +1125,73 @@ class SynoApiClient:
             await self._async_call(API_DS_TASK, "create", **params)
         except SynoErrorCode as err:
             raise SynoDownloadCreateError(err.code) from err
+
+    async def _async_get_docker_list[T](
+        self, api: str, method: str, key: str, parse: Callable[[Any], T], **params: Any
+    ) -> list[T]:
+        """Call a method of a Container Manager API that returns a list.
+
+        Entries that cannot be read are skipped; the log names the field,
+        never a value.
+        """
+        data = await self._async_call(api, method, **params)
+        entries = data.get(key) if isinstance(data, Mapping) else None
+        if not isinstance(entries, list):
+            raise SynoResponseError(f"{api}: unexpected response")
+        result: list[T] = []
+        for entry in entries:
+            try:
+                result.append(parse(entry))
+            except SynoResponseError as err:
+                _LOGGER.debug("%s: entry skipped: %s", api, err)
+        return result
+
+    async def async_get_containers(self) -> list[SynoContainer]:
+        """Return all containers of Container Manager, running or not.
+
+        ``SYNO.Docker.Container``, method ``list``, parameters ``limit``
+        (-1: all), ``offset`` and ``type`` (``all``). This API is not part of
+        Synology's public API guides (see
+        ``docs/synology/container-manager-api.md``).
+        """
+        return await self._async_get_docker_list(
+            API_DOCKER_CONTAINER,
+            "list",
+            "containers",
+            SynoContainer.from_api,
+            limit=-1,
+            offset=0,
+            type="all",
+        )
+
+    async def async_get_container_resources(self) -> list[SynoContainerResource]:
+        """Return CPU and memory load of all containers.
+
+        ``SYNO.Docker.Container.Resource``, method ``get``. This API is not
+        part of Synology's public API guides (see
+        ``docs/synology/container-manager-api.md``).
+        """
+        return await self._async_get_docker_list(
+            API_DOCKER_RESOURCE, "get", "resources", SynoContainerResource.from_api
+        )
+
+    async def async_container_action(self, name: str, action: str) -> None:
+        """Start, stop or restart a container.
+
+        ``SYNO.Docker.Container``, methods ``start``, ``stop`` and
+        ``restart``, parameter ``name``. DSM only answers once the container
+        has changed its state, hence the long time limit. This API is not
+        part of Synology's public API guides (see
+        ``docs/synology/container-manager-api.md``).
+        """
+        if action not in DOCKER_CONTAINER_ACTIONS:
+            raise ValueError(f"unknown action {action}")
+        try:
+            await self._async_call(
+                API_DOCKER_CONTAINER, action, timeout=DOCKER_ACTION_TIMEOUT, name=name
+            )
+        except SynoErrorCode as err:
+            raise SynoContainerError(err.code) from err
 
 
 def async_create_api_client(

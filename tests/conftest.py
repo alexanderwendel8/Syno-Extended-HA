@@ -15,6 +15,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.syno_extended.api import (
     SynoApiClient,
+    SynoContainer,
+    SynoContainerResource,
     SynoDownloadInfo,
     SynoDownloadStatistic,
     SynoDownloadTask,
@@ -26,6 +28,7 @@ from custom_components.syno_extended.api import (
 from custom_components.syno_extended.const import (
     CONF_API_GROUPS,
     DOMAIN,
+    GROUP_CONTAINER_MANAGER,
     GROUP_DOWNLOAD_STATION,
     GROUP_VIRTUAL_MACHINE_MANAGER,
 )
@@ -96,6 +99,14 @@ DOWNLOAD_TASKS = [
     SynoDownloadTask(id="dbid_8", status="broken_link"),
 ]
 
+CONTAINER_RUNNING = SynoContainer(
+    name="pihole", status="running", image="pihole/pihole:latest", is_package=False
+)
+CONTAINER_STOPPED = SynoContainer(name="db", status="exited", image="postgres:17")
+CONTAINER_RESOURCE = SynoContainerResource(
+    name="pihole", cpu=1.5, memory_bytes=52428800, memory_percent=2.5
+)
+
 
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
@@ -133,6 +144,19 @@ def download_entry(hass) -> MockConfigEntry:
         title="DS920+",
         unique_id=SERIAL,
         data={**CONNECTION, CONF_API_GROUPS: [GROUP_DOWNLOAD_STATION]},
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+@pytest.fixture
+def container_entry(hass) -> MockConfigEntry:
+    """Return a config entry with the group Container Manager turned on."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="DS920+",
+        unique_id=SERIAL,
+        data={**CONNECTION, CONF_API_GROUPS: [GROUP_CONTAINER_MANAGER]},
     )
     entry.add_to_hass(hass)
     return entry
@@ -201,6 +225,19 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
         patch.object(
             SynoApiClient, "async_create_download_task", AsyncMock()
         ) as create_download_task,
+        patch.object(
+            SynoApiClient,
+            "async_get_containers",
+            AsyncMock(return_value=[CONTAINER_RUNNING, CONTAINER_STOPPED]),
+        ) as containers,
+        patch.object(
+            SynoApiClient,
+            "async_get_container_resources",
+            AsyncMock(return_value=[CONTAINER_RESOURCE]),
+        ) as container_resources,
+        patch.object(
+            SynoApiClient, "async_container_action", AsyncMock()
+        ) as container_action,
     ):
         yield {
             "login": login,
@@ -219,4 +256,7 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
             "set_download_schedule": set_download_schedule,
             "download_task_action": download_task_action,
             "create_download_task": create_download_task,
+            "containers": containers,
+            "container_resources": container_resources,
+            "container_action": container_action,
         }

@@ -16,7 +16,13 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import SynoExtendedConfigEntry
 from .coordinator import SynoDownloadCoordinator
-from .entity import SynoDownloadEntity, SynoVmEntity, async_add_vmm_entities
+from .entity import (
+    SynoContainerEntity,
+    SynoDownloadEntity,
+    SynoVmEntity,
+    async_add_object_entities,
+    async_add_vmm_entities,
+)
 
 # Actions go to the NAS one at a time.
 PARALLEL_UPDATES = 1
@@ -29,6 +35,15 @@ VM_POWER = SwitchEntityDescription(
 # States in which the virtual machine is (still) switched on. A real NAS
 # reports "preparing" between the power-on request and "running".
 VM_ON_STATES = frozenset({"running", "booting", "preparing", "shutting_down"})
+
+CONTAINER_RUNNING = SwitchEntityDescription(
+    key="running",
+    translation_key="container_running",
+    device_class=SwitchDeviceClass.SWITCH,
+)
+# States in which the container is started; "exited", "created", "dead" and
+# the coarse "stopped" of DSM are off.
+CONTAINER_ON_STATES = frozenset({"running", "restarting", "paused"})
 
 DOWNLOAD_SCHEDULE = SwitchEntityDescription(
     key="schedule",
@@ -76,6 +91,20 @@ async def async_setup_entry(
     if (download := entry.runtime_data.download_coordinator) is not None:
         _async_add_download_switch(entry, download, async_add_entities)
 
+    if (containers := entry.runtime_data.container_coordinator) is not None:
+        entry.async_on_unload(
+            async_add_object_entities(
+                containers,
+                async_add_entities,
+                lambda data: data.containers,
+                lambda name: (
+                    SynoContainerSwitch(
+                        containers, containers.data.containers[name], CONTAINER_RUNNING
+                    ),
+                ),
+            )
+        )
+
     if (vmm := entry.runtime_data.vmm_coordinator) is None:
         return
     entry.async_on_unload(
@@ -107,6 +136,25 @@ class SynoVmPowerSwitch(SynoVmEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Shut down the machine (not forced: the guest system shuts down)."""
         await self._async_guest_action("shutdown")
+
+
+class SynoContainerSwitch(SynoContainerEntity, SwitchEntity):
+    """Starts and stops a container."""
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return whether the container is started."""
+        if (container := self.container) is None:
+            return None
+        return container.status in CONTAINER_ON_STATES
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Start the container."""
+        await self._async_container_action("start")
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Stop the container."""
+        await self._async_container_action("stop")
 
 
 class SynoDownloadScheduleSwitch(SynoDownloadEntity, SwitchEntity):
