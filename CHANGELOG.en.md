@@ -31,8 +31,9 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 - API group **Virtual Machine Manager**: every virtual machine as a device below the NAS
   with the sensors **Status**, **Virtual CPUs** and **Memory**, the
   switch **Power** (power on or shut down) and the button **Force power
-  off**. This is the first write access of the integration to the NAS. **So far only checked
-  with automated tests;** try it on a non-critical virtual machine first.
+  off**. This is the first write access of the integration to the NAS. **Powering on and "Force
+  power off" are tested on a DS718+; the NAS accepted the shutdown, but the guest kept
+  running in the test.** Try it on a non-critical virtual machine first.
 - Virtual Machine Manager: per host the sensors **status**, **free memory** and
   **free CPU threads**, per storage **status**, **used** and **size**, each on the NAS device.
 - Virtual Machine Manager: select **Autostart** per virtual machine (Off, Last state,
