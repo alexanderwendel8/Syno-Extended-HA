@@ -103,7 +103,8 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 - Own compilation on the API of Container Manager (`SYNO.Docker.*`) in
   `docs/synology/container-manager-api.md` (in German): APIs, methods, fields, states,
   error codes and open questions. Synology does not document this API; the information
-  comes from open-source clients and is not checked on any NAS. Not implemented in the
+  comes from open-source clients and blog posts, cross-checked with Synology's Developer
+  Center and release notes, and is not checked on any NAS. Not implemented in the
   integration yet.
 - Index of the official Synology developer documentation in `docs/synology/` (list of
   documents, `SYNO.*` APIs with document and page, source URLs) and the script
