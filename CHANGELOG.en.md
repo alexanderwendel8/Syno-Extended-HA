@@ -7,8 +7,14 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
-Skeleton of the integration, taken over from the structure of UniFi Network Extended.
-**So far tested on a single Synology NAS (DS718+ with DSM 7.4.1).**
+## 0.1.0
+
+First release: system data of the NAS and the API groups Virtual Machine Manager and
+Download Station. The skeleton is taken over from the structure of UniFi Network Extended.
+**So far tested on a single Synology NAS (DS718+ with DSM 7.4.1); not checked are, among
+others, 2-factor authentication and shutting down a virtual machine to the end (see
+"Tested devices" in the README).** The sections below also name what was fixed during the
+pre-releases (0.0.1b…).
 
 ### New
 

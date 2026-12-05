@@ -7,8 +7,14 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ## Unreleased
 
-Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Extended.
-**Bisher an einem einzigen Synology NAS getestet (DS718+ mit DSM 7.4.1).**
+## 0.1.0
+
+Erstes Release: Systemdaten des NAS sowie die API-Gruppen Virtual Machine Manager und
+Download Station. Das Grundgerüst ist aus dem Aufbau von UniFi Network Extended übernommen.
+**Bisher an einem einzigen Synology NAS getestet (DS718+ mit DSM 7.4.1); nicht geprüft sind
+unter anderem die 2-Faktor-Authentifizierung und das Herunterfahren einer virtuellen
+Maschine bis zum Ende (siehe „Getestete Geräte“ im README).** Die Abschnitte unten nennen
+auch, was während der Vorabversionen (0.0.1b…) behoben wurde.
 
 ### Neu
 

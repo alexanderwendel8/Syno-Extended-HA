@@ -8,7 +8,7 @@ Custom integration for Home Assistant that connects a Synology NAS through the
 **DSM Web API**. Setup and configuration are done entirely in the Home
 Assistant user interface.
 
-> **Status:** pre-release, no release yet. The integration has so far **been tested on a
+> **Status:** early version. The integration has so far **been tested on a
 > single Synology NAS** (see [Tested devices](#tested-devices)).
 
 **What the integration offers so far:**
@@ -25,7 +25,7 @@ Tested with a pre-release on one device:
 | Environment | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.0.1b9 (pre-release) |
+| Syno Extended | 0.0.1b9 (pre-release; same code as 0.1.0) |
 | Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 with two tasks |
 
 Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on,
