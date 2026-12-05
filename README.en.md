@@ -25,14 +25,16 @@ Tested with a pre-release on one device:
 | Environment | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.0.1b8 (pre-release) |
-| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 without tasks |
+| Syno Extended | 0.0.1b9 (pre-release) |
+| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 with two tasks |
 
 Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on,
-*Force power off* and the *Autostart* select (Off, Last state), plus the queries and the
-*schedule* switch of Download Station.
-Not checked are 2-factor authentication and, for Download Station, the counting of
-existing tasks and the buttons *pause all* and *resume all*.
+*Force power off* and the *Autostart* select (Off, Last state), plus, for Download Station,
+the queries, the *schedule* switch, the action *Add download* with an HTTPS address, the
+buttons *pause all* and *resume all* and the counting of up to two tasks (waiting, paused,
+downloading, finished).
+Not checked are 2-factor authentication and, for Download Station, the states "seeding"
+and "error" and address types other than HTTPS.
 
 ## Requirements
 
@@ -154,9 +156,9 @@ with the error code, for example not enough memory on the host.
 ### Download Station
 
 Only with the API group *Download Station* turned on. It is based on Synology's official
-"Download Station Web API". **The queries and the
-*schedule* switch are checked on a DS718+ without tasks; the counting of existing tasks
-and the buttons so far only with automated tests.**
+"Download Station Web API". **The queries, the
+*schedule* switch, both buttons and the counting are checked on a DS718+ with two tasks
+(see "Tested devices").**
 
 **Requirement:** The DSM account needs the application privilege for Download Station
 (DSM: *Control Panel → User & Group → edit the account → Applications*). Without it the
@@ -187,12 +189,15 @@ number and the error code.
 #### Action "Add download"
 
 The action `syno_extended.add_download` creates new tasks in Download Station.
-**So far only checked with automated tests, not yet on a real NAS.**
+**Checked on a DS718+ with an HTTPS address and a destination folder.** Download Station
+should be opened and set up once in DSM; in the test the first task stayed "waiting"
+before that. Without the field `destination` Download Station needs a default destination
+in its settings, otherwise it refuses with error code 406.
 
 | Field | Required | Note |
 |---|---|---|
 | `url` | yes | HTTP, FTP, magnet or ED2K link, or the path of a file in a shared folder; several addresses separated by commas |
-| `destination` | no | destination folder starting with a shared folder, e.g. `downloads/movies`; empty: the default folder of Download Station |
+| `destination` | no | destination folder starting with the name of a shared folder, without the volume, e.g. `downloads/movies` (not `/volume1/downloads/movies`); empty: the default folder of Download Station |
 | `config_entry_id` | no | the NAS; only needed with more than one NAS with Download Station |
 
 ```yaml
