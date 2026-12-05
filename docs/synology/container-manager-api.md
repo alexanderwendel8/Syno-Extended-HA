@@ -12,25 +12,30 @@ dokumentiert ist. Die offenen Fragen stehen in [Abschnitt 10](#10-offene-fragen)
 
 ## 1. Einordnung
 
-- **Name:** Das Paket heißt bei Synology **Container Manager** (ab DSM 7.2), davor
-  **Docker**. „Container Station“ ist das entsprechende Produkt von QNAP mit eigener API
-  und hat mit Synology nichts zu tun.
-- **Keine offizielle Doku:** Der Index der Synology-Entwicklerdoku in diesem Repository
-  (`README.md`, `API_INDEX.md`, erzeugt aus dem Developer Center) enthält kein Dokument zu
-  Docker oder Container Manager. Die Seite „Docker“ im DSM Developer Guide beschreibt den
-  Docker-Worker für Paketentwickler, keine Web API.
-- **Quellenlage:** Alle Angaben stammen aus dem Quellcode der Clients in
-  [Abschnitt 9](#9-quellen). Die Seiten von Synology und mehrere Blogs waren bei der
-  Recherche nicht erreichbar; was nur aus Suchergebnissen bekannt ist, ist so
-  gekennzeichnet.
+- **Name:** Das Paket heißt bei Synology **Container Manager**, davor **Docker**. Laut den
+  Versionshinweisen ist Container Manager 20.10.23 (Mai 2023) der Nachfolger von Docker
+  und braucht DSM 7.2 oder neuer. „Container Station“ ist das entsprechende Produkt von
+  QNAP und hat mit Synology nichts zu tun.
+- **Keine offizielle Doku:** Das Developer Center von Synology führt Guides für Login,
+  File Station, Download Station, Virtual Machine Manager, Calendar, SSO, Audio Station,
+  SNMP und die Kommandozeile, dazu die Seiten für Office Suite und Surveillance Station.
+  Zu Docker oder Container Manager gibt es dort nichts (gelesen am 2026-12-05). Die Seite
+  „Docker“ im DSM Developer Guide beschreibt den Docker-Worker, mit dem ein Paket seine
+  eigenen Container per Compose-Datei mitbringt; sie beschreibt keine Web API.
+- **Quellenlage:** Die Angaben zur API stammen aus dem Quellcode der Clients und aus zwei
+  Blogbeiträgen, die Anfragen der DSM-Oberfläche mitgeschnitten haben
+  ([Abschnitt 9](#9-quellen)).
+- **Neu mit Container Manager** laut Versionshinweisen: Projekte (Docker Compose), der
+  Gesundheitszustand von Containern und die Erkennung neuerer Images mit dem Tag `latest`.
+  Die Felder `State.Health` und `upgradable` sind beim alten Paket also nicht zu erwarten.
 
 Belegstufen in den Tabellen:
 
 | Stufe | Bedeutung |
 |---|---|
-| A | von mindestens zwei unabhängigen Clients oder durch eine echte Antwort belegt |
-| B | ein Client, mit Beispiel einer echten Antwort |
-| C | ein Client, ohne Antwortbeispiel; als ungeprüft behandeln |
+| A | von mindestens zwei unabhängigen Quellen oder durch eine echte Antwort belegt |
+| B | eine Quelle, die die Methode nachweislich benutzt oder eine echte Antwort zeigt |
+| C | eine Quelle, ohne Antwortbeispiel; als ungeprüft behandeln |
 
 ## 2. Welche APIs es gibt
 
@@ -87,10 +92,12 @@ Ein direkter Aufruf ohne installiertes Paket liefert Fehlercode 102.
 - **HTTP-Methode:** GET und POST funktionieren beide. Für große Parameter (Projekt
   anlegen, Profil importieren) nutzen die Clients POST.
 - **Zeichenketten als JSON:** Wegen `requestFormat` `JSON` erwartet DSM Zeichenketten
-  JSON-kodiert, also `name="\"mein-container\""`. Mehrere Clients senden den Namen roh und
-  haben damit Erfolg; ein roher Name, der selbst gültiges JSON ist (`123`, `true`), würde
-  aber falsch gelesen. Der Client der Integration kodiert bei `requestFormat` `JSON`
-  ohnehin alle Werte.
+  JSON-kodiert, also `name="\"mein-container\""`. Die DSM-Oberfläche sendet sie selbst so:
+  Ein Mitschnitt zeigt `"id": "\"bddfea05-…\""`. Mehrere Clients senden Namen roh und
+  haben damit Erfolg. Verlässlich ist das nicht: Ohne Anführungszeichen meldet
+  `synowebapi` „Not a json value“, und eine Projekt-ID wie `8ec29f37-…` schlug zeitweise
+  fehl, vermutlich weil sie als Zahl in Exponentialschreibweise gelesen wurde. Der Client
+  der Integration kodiert bei `requestFormat` `JSON` ohnehin alle Werte.
 - **Zahlen und Wahrheitswerte** stehen ohne Anführungszeichen (`limit=-1`, `force=false`),
   Listen und Objekte als JSON.
 - **Sitzung:** Kein eigener Sitzungsname nötig. Ein Client sendet nur `_sid`, ein anderer
@@ -98,8 +105,14 @@ Ein direkter Aufruf ohne installiertes Paket liefert Fehlercode 102.
   (`_sid` und `SynoToken` in der URL, Parameter im Body) hier funktioniert, ist ungeprüft.
 - **2FA:** nichts Besonderes, der übliche Weg über die Geräte-ID.
 - **Berechtigung:** Das DSM-Konto muss in der Gruppe der Administratoren sein; Container
-  Manager kennt keine feineren Rechte (README von `terraform-provider-synology`). Was ein
-  Konto ohne diese Rechte als Antwort bekommt, ist nicht belegt.
+  Manager kennt keine feineren Rechte (README von `terraform-provider-synology`). Ein
+  Beitrag im Synology-Forum erklärt den Grund: Die Oberfläche schickt ihre Befehle an
+  `SYNO.Docker.Container`, und DSM führt sie als root gegen den Docker-Socket aus. Was ein
+  Konto ohne Administratorrechte als Antwort bekommt, ist nicht belegt.
+- **Auf dem NAS selbst:** `synowebapi --exec api=SYNO.Docker.Container version=1
+  method=stop name="…"` ruft dieselbe API ohne Anmeldung auf, wenn es als root läuft (zum
+  Beispiel im Aufgabenplaner). Für die Integration ist das kein Weg, aber die Blogbeiträge
+  dazu belegen Methoden und Parameter.
 
 ## 4. Container
 
@@ -186,7 +199,8 @@ CPU-Auslastung muss dort aus zwei Messungen berechnet werden.
 | `create` | `name`, `share_path`, `content` und Angaben zum Dienstportal | Projekt | A |
 | `update` | `id`, `content` und Angaben zum Dienstportal | Projekt | A |
 | `delete` | `id`, eventuell `preserve_content` | leer | B |
-| `start`, `stop`, `build` | `id` | unbekannt | C |
+| `start`, `stop` | `id` | unbekannt | B |
+| `build` | `id` | unbekannt | C |
 | `start_stream`, `stop_stream`, `restart_stream`, `build_stream`, `clean_stream` | `id` | Textstrom statt der üblichen JSON-Antwort | A |
 
 Felder eines Projekts: `id` (UUID), `name`, `status`, `state`, `containerIds`, `path`,
@@ -196,10 +210,14 @@ Angaben zum Dienstportal.
 - **Zustände:** `RUNNING`, `STOPPED` und `ERROR` sind belegt (Großbuchstaben). Weitere,
   etwa während des Bauens, sind wahrscheinlich, aber nicht belegt. `state` war in allen
   Beispielen leer.
-- **Widerspruch:** `N4S4` nennt einfache Methoden `start`, `stop` und `build`. Die
-  Clients, die Projekte wirklich steuern (`go-synology`, `terraform-provider-synology`),
-  nutzen nur die `*_stream`-Varianten; `build_stream` entspricht dort „up“. Ob es die
-  einfachen Methoden gibt, muss ein Test zeigen.
+- **Zwei Arten von Methoden:** Die DSM-Oberfläche selbst startet ein Projekt mit
+  `start_stream` (zwei Mitschnitte aus dem Browser). `go-synology` und
+  `terraform-provider-synology` nutzen ebenfalls nur die `*_stream`-Varianten;
+  `build_stream` entspricht dort „up“. Die einfachen Methoden `start` und `stop` gibt es
+  auch: Ein Blogbeitrag von 2025 setzt sie mit `synowebapi` in einer nächtlichen Aufgabe
+  ein. Für die Integration sind sie die bessere Wahl, weil sie die übliche JSON-Antwort
+  erwarten lassen; das Format ihrer Antwort ist aber nicht belegt. Für `build` gibt es nur
+  die Angabe aus `N4S4`.
 - **IDs und Namen:** `containerIds` enthält Container-IDs, die Aktionen von
   `SYNO.Docker.Container` nehmen aber Namen. Die Zuordnung läuft über das Feld `id` der
   Container-Liste oder über das Compose-Label.
@@ -290,13 +308,29 @@ Quellcode, direkt gelesen:
 - [`mib1185/py-synologydsm-api`, Testdaten](https://github.com/mib1185/py-synologydsm-api/tree/master/tests/api_data):
   mitgeschnittene Antworten von `SYNO.API.Info` für DSM 6 und DSM 7
 
-Nur aus Suchergebnissen bekannt, Seite nicht gelesen:
+Seiten, gelesen am 2026-12-05:
 
-- Versionshinweise zu Container Manager und Developer Center auf synology.com
-- Seite „Docker“ im DSM Developer Guide (help.synology.com)
-- Blogbeiträge zu `synowebapi` und Container Manager (mariushosting.com,
-  blog.differentpla.net)
-- Dokumentation von QNAP zu Container Station
+- [Developer Center von Synology](https://www.synology.com/en-global/support/developer):
+  Liste der offiziellen Guides, ohne Docker oder Container Manager
+- [Versionshinweise zu Container Manager](https://www.synology.com/en-global/releaseNote/ContainerManager):
+  Nachfolger von Docker, DSM 7.2 als Voraussetzung, neue Funktionen
+- [DSM Developer Guide, „Docker“](https://help.synology.com/developer-guide/resource_acquisition/docker.html):
+  Docker-Worker für Paketentwickler
+- [Roger's Blog, „synowebapi: Stopping Container Manager projects“](https://blog.differentpla.net/blog/2025/07/12/synowebapi-container-manager-projects/):
+  Mitschnitt von `start_stream`, Antwort von `Project.list`, einfache Methoden `start`
+  und `stop`, Anführungszeichen um die ID
+- [dev.to, „Run a Docker Compose Project on CRON schedule“](https://dev.to/dzhuneyt/synology-container-manager-run-a-docker-compose-project-on-cron-schedule-16n4):
+  `start_stream` mit `synowebapi`, als root
+- [mariushosting, „Schedule Start & Stop For Docker Containers“](https://mariushosting.com/synology-schedule-start-stop-for-docker-containers/):
+  `SYNO.Docker.Container` `stop` und `start` mit `synowebapi`, als root
+- [SynoForum, „Permissions for User to run Docker?“](https://www.synoforum.com/threads/permissions-for-user-to-run-docker.3536/):
+  Einschätzung eines Forenmitglieds, dass die Oberfläche den Docker-Socket als root
+  ansteuert
+- [QNAP, „About Container Station“](https://docs.qnap.com/operating-system/qne-network/1.0.x/en-us/about-container-station-75770763.html):
+  Container Station ist ein Produkt von QNAP
+
+Nicht lesbar: die Hilfeseite zu Container Manager im Knowledge Center von Synology. Sie
+lädt ihren Text erst per Skript nach.
 
 ## 10. Offene Fragen
 
@@ -308,8 +342,9 @@ Nur ein Test an einem NAS mit Container Manager kann sie beantworten:
 3. Was bekommt ein Konto ohne Administratorrechte: 105 oder etwas anderes? Darf es
    wenigstens lesen?
 4. Funktionieren `_sid` und `SynoToken` in der URL mit Parametern im Body?
-5. Gibt es die einfachen Projekt-Methoden `start`, `stop` und `build`, oder nur die
-   `*_stream`-Varianten? Wie sieht ein Textstrom aus, und woran erkennt man einen Fehler?
+5. Was antworten die einfachen Projekt-Methoden `start` und `stop`, und blockieren sie,
+   bis das Projekt läuft? Gibt es auch `build` und `restart` ohne `_stream`? Wie sieht ein
+   Textstrom aus, und woran erkennt man darin einen Fehler?
 6. Welche Projekt-Zustände gibt es außer `RUNNING`, `STOPPED` und `ERROR`?
 7. Welche Einheit hat `cpu` in `Container.Resource`?
 8. Enthält die Container-Liste auf aktuellen Versionen Umgebungsvariablen?
