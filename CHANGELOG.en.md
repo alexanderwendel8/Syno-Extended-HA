@@ -100,6 +100,11 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
   Machine Manager must be set up on the NAS (otherwise error code 402), plus the note that
   shutting down with the switch depends on the guest system.
 - README and changelog in German and English, development rules in `CLAUDE.md`.
+- Own compilation on the API of Container Manager (`SYNO.Docker.*`) in
+  `docs/synology/container-manager-api.md` (in German): APIs, methods, fields, states,
+  error codes and open questions. Synology does not document this API; the information
+  comes from open-source clients and is not checked on any NAS. Not implemented in the
+  integration yet.
 - Index of the official Synology developer documentation in `docs/synology/` (list of
   documents, `SYNO.*` APIs with document and page, source URLs) and the script
   `tools/fetch_synology_docs.py`, which downloads the documents locally. The documents

@@ -105,6 +105,11 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
   Virtual Machine Manager auf dem NAS eingerichtet sein muss (sonst Fehlercode 402), dazu
   der Hinweis, dass das Herunterfahren über den Schalter vom Gastsystem abhängt.
 - README und Changelog auf Deutsch und Englisch, Entwicklungsregeln in `CLAUDE.md`.
+- Eigene Zusammenstellung zur API von Container Manager (`SYNO.Docker.*`) unter
+  `docs/synology/container-manager-api.md`: APIs, Methoden, Felder, Zustände, Fehlercodes
+  und offene Fragen. Synology dokumentiert diese API nicht; die Angaben stammen aus
+  Open-Source-Clients und sind an keinem NAS geprüft. Noch keine Umsetzung in der
+  Integration.
 - Index der offiziellen Synology-Entwicklerdokumentation unter `docs/synology/` (Dokumentliste,
   `SYNO.*`-APIs mit Dokument und Seite, Quell-URLs) und das Skript
   `tools/fetch_synology_docs.py`, das die Dokumente lokal lädt. Die Dokumente selbst sind
