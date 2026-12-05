@@ -281,6 +281,35 @@
     },
     "download_request_failed": {
       "message": "Die Aktion konnte nicht an Download Station gesendet werden."
+    },
+    "download_create_failed": {
+      "message": "Download Station hat den Download nicht hinzugefügt (Fehlercode {code})."
+    },
+    "download_entry_not_found": {
+      "message": "Kein geladenes NAS mit der API-Gruppe Download Station passt."
+    },
+    "download_entry_ambiguous": {
+      "message": "Mehr als ein NAS mit Download Station: das NAS auswählen."
+    }
+  },
+  "services": {
+    "add_download": {
+      "name": "Download hinzufügen",
+      "description": "Fügt Download Station Aufgaben hinzu. Die Adresse wird an das NAS weitergereicht und von der Integration weder gespeichert noch protokolliert.",
+      "fields": {
+        "config_entry_id": {
+          "name": "NAS",
+          "description": "Das NAS, dem der Download hinzugefügt wird. Nur nötig bei mehr als einem NAS mit Download Station."
+        },
+        "url": {
+          "name": "Adresse",
+          "description": "HTTP-, FTP-, Magnet- oder ED2K-Link oder der Pfad einer Datei in einem freigegebenen Ordner. Mehrere Adressen werden durch Kommas getrennt."
+        },
+        "destination": {
+          "name": "Zielordner",
+          "description": "Pfad, der mit einem freigegebenen Ordner beginnt, zum Beispiel downloads/filme. Leer: der Standardordner von Download Station."
+        }
+      }
     }
   }
 }

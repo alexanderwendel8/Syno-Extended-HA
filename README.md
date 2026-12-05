@@ -185,6 +185,34 @@ nicht aus.
 Lehnt Download Station eine Aktion für einzelne Aufgaben ab, zeigt Home Assistant die
 Anzahl und den Fehlercode an.
 
+#### Aktion „Download hinzufügen“
+
+Die Aktion `syno_extended.add_download` legt in Download Station neue Aufgaben an.
+**Bisher nur mit automatischen Tests geprüft, noch nicht an einem echten NAS.**
+
+| Feld | Pflicht | Hinweis |
+|---|---|---|
+| `url` | ja | HTTP-, FTP-, Magnet- oder ED2K-Link oder der Pfad einer Datei in einem freigegebenen Ordner; mehrere Adressen durch Kommas getrennt |
+| `destination` | nein | Zielordner, beginnend mit einem freigegebenen Ordner, z. B. `downloads/filme`; leer: der Standardordner von Download Station |
+| `config_entry_id` | nein | das NAS; nur nötig bei mehr als einem NAS mit Download Station |
+
+```yaml
+action: syno_extended.add_download
+data:
+  url: https://example.com/datei.iso
+  destination: downloads/iso
+```
+
+Die Adresse wird nur an das NAS weitergereicht; die Integration speichert und
+protokolliert sie nicht. Sie steht aber wie jede Aktion mit ihren Daten in Automationen,
+Skripten und deren Ablaufprotokollen von Home Assistant. Zugangsdaten für die Quelle und
+das Hochladen von Dateien (z. B. Torrent-Dateien) unterstützt die Aktion nicht.
+
+Nimmt Download Station den Download nicht an, zeigt Home Assistant den Fehlercode, zum
+Beispiel 401 (Höchstzahl an Aufgaben erreicht), 402 (Ziel verweigert), 403 (Ziel existiert
+nicht) oder 406 (kein Standardziel). Die Aktion braucht Download Station mit Version 3 der
+API `SYNO.DownloadStation.Task`.
+
 ## Symbole
 
 Das Integrationslogo liegt unter `custom_components/syno_extended/brand/` und

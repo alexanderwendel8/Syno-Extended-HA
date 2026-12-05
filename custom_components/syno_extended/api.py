@@ -84,7 +84,8 @@ API_VERSIONS = {
     API_DS_INFO: 1,
     API_DS_SCHEDULE: 1,
     API_DS_STATISTIC: 1,
-    API_DS_TASK: 1,
+    # "uri" of the method "create" exists since version 3.
+    API_DS_TASK: 3,
 }
 # "All Download Station APIs are required to log in with SYNO.API.Auth with
 # session=DownloadStation" (Download Station Web API, chapter 4). A real NAS
@@ -193,6 +194,20 @@ DS_TASK_ACTIONS = ("pause", "resume")
 # "API Error Code" of SYNO.DownloadStation.Task: a task that cannot be paused
 # or resumed in its current state. Not a failure when acting on many tasks.
 DS_ERROR_INVALID_ACTION = 405
+# The parameter "uri" of the method "create" is available in "3 and later".
+DS_CREATE_URI_VERSION = 3
+# "API Error Code" of SYNO.DownloadStation.Task.
+DS_TASK_ERRORS = {
+    400: "file_upload_failed",
+    401: "max_tasks_reached",
+    402: "destination_denied",
+    403: "destination_missing",
+    404: "invalid_task_id",
+    405: "invalid_task_action",
+    406: "no_default_destination",
+    407: "set_destination_failed",
+    408: "file_missing",
+}
 
 
 class SynoApiError(Exception):
@@ -270,6 +285,20 @@ class SynoDownloadTaskError(SynoApiError):
             f"Download Station refused {count} task(s) with error code(s) "
             + ", ".join(str(code) for code in self.codes)
         )
+
+
+class SynoDownloadCreateError(SynoApiError):
+    """Download Station did not create a task.
+
+    ``code`` is the error code of the guide ("API Error Code" of
+    ``SYNO.DownloadStation.Task``), ``reason`` a value of ``DS_TASK_ERRORS``
+    or ``unknown``. The message never contains the address of the task.
+    """
+
+    def __init__(self, code: int) -> None:
+        super().__init__(f"Download Station created no task (error code {code})")
+        self.code = code
+        self.reason = DS_TASK_ERRORS.get(code, "unknown")
 
 
 @dataclass(frozen=True, slots=True)
@@ -956,6 +985,35 @@ class SynoApiClient:
         ]
         if codes:
             raise SynoDownloadTaskError(codes, len(codes))
+
+    async def async_create_download_task(
+        self, uri: str, destination: str | None = None
+    ) -> None:
+        """Add download tasks from one or more addresses.
+
+        ``SYNO.DownloadStation.Task``, method ``create``, parameters ``uri``
+        ("HTTP/FTP/magnet/ED2K links or the file path starting with a shared
+        folder, separated by ','", version 3 and later) and ``destination``
+        ("path starting with a shared folder"; without it the default folder
+        of Download Station). The response is empty: the IDs of the new tasks
+        are not returned. The guide shows this method as POST; it is sent
+        like every other request to the CGI of Download Station, the form a
+        real NAS accepted. The address is only passed on, never logged.
+        """
+        if not self._apis:
+            await self._async_discover()
+        if self._api(API_DS_TASK).version < DS_CREATE_URI_VERSION:
+            raise SynoResponseError(
+                f"{API_DS_TASK}: create with an address needs version "
+                f"{DS_CREATE_URI_VERSION}"
+            )
+        params = {"uri": uri}
+        if destination:
+            params["destination"] = destination
+        try:
+            await self._async_call(API_DS_TASK, "create", **params)
+        except SynoErrorCode as err:
+            raise SynoDownloadCreateError(err.code) from err
 
 
 def async_create_api_client(

@@ -52,6 +52,12 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
   und Besitzer der Aufgaben werden nicht ausgelesen. **Abfragen und der Schalter
   *Zeitplan* sind an einer DS718+ ohne Aufgaben geprüft; die Zählung vorhandener Aufgaben
   und die Knöpfe bisher nur mit automatischen Tests.**
+- Download Station: Aktion `syno_extended.add_download` legt neue Aufgaben aus einer
+  Adresse an (HTTP, FTP, Magnet, ED2K oder Dateipfad), optional mit Zielordner. Die
+  Adresse wird nur an das NAS weitergereicht und weder gespeichert noch protokolliert.
+  Dafür fragt die Integration `SYNO.DownloadStation.Task` jetzt in Version 3 ab, sofern
+  das NAS sie anbietet. **Bisher nur mit automatischen Tests geprüft, noch nicht an einem
+  echten NAS.**
 
 ### Einrichtung
 

@@ -46,7 +46,9 @@
   Diagnosedaten ausgeben. Download Station verlangt eine eigene Sitzung
   (`session=DownloadStation`); welche API welche Sitzung braucht, steht in
   `api.API_SESSIONS`. Fehlende Berechtigung für ein Paket ist `SynoPermissionDenied` und
-  löst keine erneute Anmeldung aus.
+  löst keine erneute Anmeldung aus. Aktionen (bisher `syno_extended.add_download`) stehen in
+  `services.py` und werden in `async_setup` registriert; Name und Felder in `services.yaml`,
+  `strings.json` (`services`) und beiden Übersetzungen, Symbol in `icons.json`.
   Neue Gruppe: Schlüssel und Erkennungs-API in `const.py`, Name unter `selector.api_groups`
   in `strings.json` und beiden Übersetzungen, Tabelle im README (beide Sprachen).
 - Tests: `pytest` (siehe `requirements_test.txt`). Die CI (`.github/workflows/tests.yml`)

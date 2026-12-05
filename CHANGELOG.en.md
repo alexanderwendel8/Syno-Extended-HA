@@ -50,6 +50,11 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
   Download Station). Titles, addresses and owners of the tasks are not read. **The queries and the
   *schedule* switch are checked on a DS718+ without tasks; the counting of existing tasks
   and the buttons so far only with automated tests.**
+- Download Station: the action `syno_extended.add_download` creates new tasks from an
+  address (HTTP, FTP, magnet, ED2K or file path), optionally with a destination folder.
+  The address is only passed on to the NAS and neither stored nor logged. For this the
+  integration now requests `SYNO.DownloadStation.Task` in version 3 if the NAS offers it.
+  **So far only checked with automated tests, not yet on a real NAS.**
 
 ### Setup
 

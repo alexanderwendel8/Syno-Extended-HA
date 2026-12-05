@@ -198,6 +198,9 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
         patch.object(
             SynoApiClient, "async_download_task_action", AsyncMock()
         ) as download_task_action,
+        patch.object(
+            SynoApiClient, "async_create_download_task", AsyncMock()
+        ) as create_download_task,
     ):
         yield {
             "login": login,
@@ -215,4 +218,5 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
             "download_schedule": download_schedule,
             "set_download_schedule": set_download_schedule,
             "download_task_action": download_task_action,
+            "create_download_task": create_download_task,
         }

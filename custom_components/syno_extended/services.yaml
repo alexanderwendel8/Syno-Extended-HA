@@ -1,0 +1,13 @@
+add_download:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: syno_extended
+    url:
+      required: true
+      selector:
+        text:
+    destination:
+      selector:
+        text:
