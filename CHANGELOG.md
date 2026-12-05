@@ -20,6 +20,9 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ### Dokumentation
 
+- Container Manager: README und `docs/synology/container-manager-api.md` nennen, was am
+  echten NAS geprüft ist (Abfragen, Stoppen, Starten, Neustarten); die Auslastung eines
+  gestoppten Containers ist 0, nicht unbekannt.
 - README: Als getestete Version steht jetzt 0.1.0; Schalter, Knöpfe und Aktion wurden mit
   der im Code gleichen Vorabversion 0.0.1b9 geprüft.
 
