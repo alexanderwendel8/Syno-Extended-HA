@@ -67,9 +67,12 @@ def error(code: int) -> dict[str, Any]:
 class FakeResponse:
     """Response of the fake session."""
 
-    def __init__(self, payload: Any, status: int = 200) -> None:
+    def __init__(
+        self, payload: Any, status: int = 200, error: Exception | None = None
+    ) -> None:
         self.status = status
         self._payload = payload
+        self._error = error
 
     async def json(self, content_type: str | None = None) -> Any:
         if isinstance(self._payload, Exception):
@@ -77,6 +80,9 @@ class FakeResponse:
         return self._payload
 
     async def __aenter__(self) -> FakeResponse:
+        # Like aiohttp: a failed connection shows when the request is awaited.
+        if self._error:
+            raise self._error
         return self
 
     async def __aexit__(self, *args: object) -> None:
@@ -84,12 +90,13 @@ class FakeResponse:
 
 
 class FakeSession:
-    """Answers POST requests from a queue and records them."""
+    """Answers POST and GET requests from a queue and records them."""
 
     def __init__(self, *responses: Any) -> None:
         self.responses = list(responses)
         self.calls: list[tuple[str, dict[str, Any], Any]] = []
         self.queries: list[dict[str, str] | None] = []
+        self.methods: list[str] = []
 
     def post(
         self,
@@ -102,9 +109,21 @@ class FakeSession:
         # Body and URL parameters together; the URL parameters also separately.
         self.calls.append((str(url), {**data, **(params or {})}, ssl))
         self.queries.append(params)
+        self.methods.append("POST")
+        return self._respond()
+
+    def get(self, url: Any, params: dict[str, Any], timeout: Any, ssl: Any) -> Any:
+        # Everything is in the URL; the session parameters also separately.
+        self.calls.append((str(url), dict(params), ssl))
+        session = {key: params[key] for key in ("_sid", "SynoToken") if key in params}
+        self.queries.append(session or None)
+        self.methods.append("GET")
+        return self._respond()
+
+    def _respond(self) -> Any:
         response = self.responses.pop(0)
         if isinstance(response, Exception):
-            raise response
+            return FakeResponse(None, error=response)
         if isinstance(response, FakeResponse):
             return response
         return FakeResponse(response)
@@ -582,6 +601,20 @@ async def test_download_station_session() -> None:
         None,
         {"_sid": "session-ds-2"},
     ]
+    # Download Station has CGIs of its own: GET as in its guide. Everything
+    # else, the login for its session included, stays a POST.
+    methods = client._session.methods  # type: ignore[attr-defined]
+    assert methods == [
+        "POST",
+        "POST",
+        "POST",
+        "POST",
+        "GET",
+        "POST",
+        "GET",
+        "POST",
+        "GET",
+    ]
 
     with pytest.raises(SynoApiError, match="error code 100"):
         await client.async_logout()
@@ -599,8 +632,9 @@ async def test_download_station_permission() -> None:
     """A denied login or request for the package is no failed authentication."""
     for response in (error(402), {"success": True, "data": {"sid": "x"}}):
         client = make_client(DS_API_INFO, response, error(105))
-        with pytest.raises(SynoPermissionDenied):
+        with pytest.raises(SynoPermissionDenied) as denied:
             await client.async_get_download_info()
+        assert "error code" in denied.value.detail
     # The general login keeps reporting it as a failed login.
     client = make_client(DS_API_INFO, error(402))
     with pytest.raises(SynoInvalidAuth) as err:

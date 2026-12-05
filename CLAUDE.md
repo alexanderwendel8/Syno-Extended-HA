@@ -16,7 +16,9 @@
   das Passwort übertragen wird. Abweichend von den Beispielen im Guide stehen die Parameter
   im Request-Body (POST), nicht in der URL; der Guide erlaubt GET und POST. Ausnahme:
   `_sid` und `SynoToken` stehen wie im Guide in der URL, weil ein echtes NAS Anfragen mit
-  beiden im Body mit Fehlercode 119 abgelehnt hat.
+  beiden im Body mit Fehlercode 119 abgelehnt hat. APIs mit eigener CGI (nicht `entry.cgi`,
+  z. B. `DownloadStation/info.cgi`) bekommen wie in ihren Guides eine GET-Anfrage mit allen
+  Parametern in der URL; die Anmeldung nie, sie überträgt das Passwort.
 - `SYNO.DSM.Info` (Systemdaten) steht in keinem der offiziellen Guides; für solche
   DSM-internen APIs gibt es keine offizielle Dokumentation. Verhalten am echten NAS prüfen
   und im Docstring vermerken, dass die API nicht dokumentiert ist.

@@ -93,6 +93,13 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 - If the account only lacks the permission for Download Station or Virtual Machine
   Manager, Home Assistant no longer asks for a new login. The entities of the group
   become unavailable and the reason is in the log.
+- Download Station: the queries are now sent to the NAS as GET with all parameters in the
+  URL, as the "Download Station Web API" shows. Before, the parameters were in the body of
+  a POST request; a real NAS kept rejecting Download Station with error code 105 even
+  with a session of its own. The login stays a POST request so that the password is not
+  part of the URL.
+- The message about a missing permission for Download Station now says what the NAS
+  refused (the login of the session or API and method) and with which error code.
 
 ### Development
 
