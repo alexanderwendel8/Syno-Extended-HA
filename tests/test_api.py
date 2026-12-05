@@ -18,6 +18,7 @@ from custom_components.syno_extended.api import (
     SynoDownloadTaskError,
     SynoInvalidAuth,
     SynoOtpRequired,
+    SynoPermissionDenied,
     SynoResponseError,
     SynoSystemInfo,
     SynoVmGuest,
@@ -538,6 +539,73 @@ DS_API_INFO = {
     },
 }
 SESSION = {"_sid": "session-1", "SynoToken": "token-1"}
+
+
+async def test_download_station_session() -> None:
+    """Download Station gets a session of its own, named as the guide says."""
+    ds_login = {"success": True, "data": {"sid": "session-ds"}}
+    client = make_client(
+        DS_API_INFO,
+        LOGIN,
+        DSM_INFO,
+        ds_login,
+        ok(),
+        DSM_INFO,
+        # The Download Station session expired: only that one is renewed.
+        error(106),
+        {"success": True, "data": {"sid": "session-ds-2"}},
+        ok(),
+        # Logout of both sessions; the first fails, the second is still tried.
+        error(100),
+        {"success": True},
+    )
+    await client.async_get_system_info()
+    await client.async_get_download_info()
+    await client.async_get_system_info()
+    await client.async_get_download_info()
+
+    requests = calls(client)
+    # General login without session name, then the one for Download Station.
+    assert "session" not in requests[1][1]
+    assert requests[3][1]["method"] == "login"
+    assert requests[3][1]["session"] == "DownloadStation"
+    queries = client._session.queries  # type: ignore[attr-defined]
+    general = {"_sid": "session-1", "SynoToken": "token-1"}
+    assert queries == [
+        None,
+        None,
+        general,
+        None,
+        {"_sid": "session-ds"},
+        general,
+        {"_sid": "session-ds"},
+        None,
+        {"_sid": "session-ds-2"},
+    ]
+
+    with pytest.raises(SynoApiError, match="error code 100"):
+        await client.async_logout()
+    logouts = requests[-2:]
+    assert [call[1]["method"] for call in logouts] == ["logout", "logout"]
+    assert "session" not in logouts[0][1]
+    assert logouts[1][1]["session"] == "DownloadStation"
+    assert queries[-2:] == [general, {"_sid": "session-ds-2"}]
+    # Nothing left to close.
+    await client.async_logout()
+    assert len(requests) == 11
+
+
+async def test_download_station_permission() -> None:
+    """A denied login or request for the package is no failed authentication."""
+    for response in (error(402), {"success": True, "data": {"sid": "x"}}):
+        client = make_client(DS_API_INFO, response, error(105))
+        with pytest.raises(SynoPermissionDenied):
+            await client.async_get_download_info()
+    # The general login keeps reporting it as a failed login.
+    client = make_client(DS_API_INFO, error(402))
+    with pytest.raises(SynoInvalidAuth) as err:
+        await client.async_get_system_info()
+    assert not isinstance(err.value, SynoPermissionDenied)
 
 
 async def test_download_station_reads() -> None:

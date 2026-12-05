@@ -41,7 +41,10 @@
   (`docs/synology/text/download-station-web-api.md`): `SynoDownloadCoordinator`, alle
   Entitäten am NAS-Gerät (`SynoDownloadEntity`), Zustände der Aufgaben in `api.py`
   (`DS_*`). Titel, Adressen und Besitzer von Aufgaben weder speichern noch loggen noch in
-  Diagnosedaten ausgeben.
+  Diagnosedaten ausgeben. Download Station verlangt eine eigene Sitzung
+  (`session=DownloadStation`); welche API welche Sitzung braucht, steht in
+  `api.API_SESSIONS`. Fehlende Berechtigung für ein Paket ist `SynoPermissionDenied` und
+  löst keine erneute Anmeldung aus.
   Neue Gruppe: Schlüssel und Erkennungs-API in `const.py`, Name unter `selector.api_groups`
   in `strings.json` und beiden Übersetzungen, Tabelle im README (beide Sprachen).
 - Tests: `pytest` (siehe `requirements_test.txt`). Die CI (`.github/workflows/tests.yml`)

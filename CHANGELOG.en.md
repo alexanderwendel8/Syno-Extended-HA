@@ -86,6 +86,13 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
   only answers after many seconds; if the caller gives up before that and repeats it, the
   second request hits the machine that is already starting. A machine that already is in
   the requested state now counts as success (also when turning off, error code 907).
+- Download Station: on a real NAS Download Station rejected all queries with "no
+  permission" (error code 105). For Download Station the integration now also logs in
+  with the session name `DownloadStation`, as the "Download Station Web API" requires;
+  all other APIs keep using the general session.
+- If the account only lacks the permission for Download Station or Virtual Machine
+  Manager, Home Assistant no longer asks for a new login. The entities of the group
+  become unavailable and the reason is in the log.
 
 ### Development
 

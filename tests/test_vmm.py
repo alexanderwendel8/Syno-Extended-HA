@@ -22,6 +22,7 @@ from custom_components.syno_extended.api import (
     SynoApiError,
     SynoCannotConnect,
     SynoInvalidAuth,
+    SynoPermissionDenied,
     SynoVmmError,
 )
 from custom_components.syno_extended.const import DOMAIN
@@ -380,7 +381,13 @@ async def test_update_errors(
     for key in ("vmm_hosts", "vmm_storages"):
         mock_api[key].side_effect = None
 
-    mock_api["vmm_guests"].side_effect = SynoInvalidAuth("permission_denied")
+    # Missing permission for the package: a failure, no new login.
+    mock_api["vmm_guests"].side_effect = SynoPermissionDenied()
+    await _poll(hass)
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert vmm_entry.runtime_data.vmm_coordinator.data.failed.keys() == {"guests"}
+
+    mock_api["vmm_guests"].side_effect = SynoInvalidAuth("invalid_auth")
     await _poll(hass)
     assert any(
         flow["context"]["source"] == SOURCE_REAUTH

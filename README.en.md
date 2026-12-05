@@ -155,6 +155,10 @@ Only with the API group *Download Station* turned on. It is based on Synology's 
 "Download Station Web API". **So far only checked with automated tests,
 not yet on a real NAS.**
 
+**Requirement:** The DSM account needs the application privilege for Download Station
+(DSM: *Control Panel → User & Group → edit the account → Applications*). Without it the
+entities are unavailable and the reason is in the log.
+
 All entities belong to the NAS device. Counted are the tasks the DSM account sees in
 Download Station. The integration does not read titles, addresses or owners of the
 tasks.

@@ -91,6 +91,13 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
   der Startbefehl erst nach vielen Sekunden; gibt der Aufrufer vorher auf und wiederholt
   ihn, trifft der zweite Befehl die schon startende Maschine. Ist die Maschine bereits im
   gewünschten Zustand, gilt das jetzt als Erfolg (auch beim Ausschalten, Fehlercode 907).
+- Download Station: Am echten NAS lehnte Download Station alle Abfragen mit „keine
+  Berechtigung“ (Fehlercode 105) ab. Die Integration meldet sich für Download Station
+  jetzt zusätzlich mit dem Sitzungsnamen `DownloadStation` an, wie es die „Download Station
+  Web API“ verlangt; alle anderen APIs nutzen weiter die allgemeine Sitzung.
+- Fehlt dem Konto nur die Berechtigung für Download Station oder Virtual Machine Manager,
+  fragt Home Assistant nicht mehr nach einer erneuten Anmeldung. Die Entitäten der Gruppe
+  werden nicht verfügbar, und der Grund steht im Protokoll.
 
 ### Entwicklung
 

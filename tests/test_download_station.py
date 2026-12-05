@@ -23,6 +23,7 @@ from custom_components.syno_extended.api import (
     SynoDownloadStatistic,
     SynoDownloadTaskError,
     SynoInvalidAuth,
+    SynoPermissionDenied,
 )
 from custom_components.syno_extended.diagnostics import (
     async_get_config_entry_diagnostics,
@@ -266,10 +267,17 @@ async def test_permission_lost_starts_reauth(
     hass: HomeAssistant,
     download_entry: MockConfigEntry,
     mock_api: dict[str, AsyncMock],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """An account without permission for Download Station asks for a new login."""
+    """Only a rejected login asks for a new one, a missing permission does not."""
     await _setup(hass, download_entry)
-    mock_api["download_info"].side_effect = SynoInvalidAuth("permission_denied")
+    mock_api["download_info"].side_effect = SynoPermissionDenied()
+    await _poll(hass)
+    assert not hass.config_entries.flow.async_progress()
+    assert hass.states.get(f"{PREFIX}tasks").state == STATE_UNAVAILABLE
+    assert "lacks the permission for Download Station" in caplog.text
+
+    mock_api["download_info"].side_effect = SynoInvalidAuth("invalid_auth")
     await _poll(hass)
     flows = hass.config_entries.flow.async_progress()
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
