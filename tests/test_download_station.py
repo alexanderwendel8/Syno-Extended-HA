@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 import pytest
@@ -17,14 +17,17 @@ from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
 )
+import voluptuous as vol
 
 from custom_components.syno_extended.api import (
     SynoApiError,
+    SynoDownloadCreateError,
     SynoDownloadStatistic,
     SynoDownloadTaskError,
     SynoInvalidAuth,
     SynoPermissionDenied,
 )
+from custom_components.syno_extended.const import DOMAIN
 from custom_components.syno_extended.diagnostics import (
     async_get_config_entry_diagnostics,
 )
@@ -300,3 +303,122 @@ async def test_unload_cancels_follow_up(
     count = mock_api["download_tasks"].await_count
     await _poll(hass, 11)
     assert mock_api["download_tasks"].await_count == count
+
+
+ADDRESS = "https://example.com/file.iso"
+
+
+async def test_add_download(
+    hass: HomeAssistant,
+    download_entry: MockConfigEntry,
+    mock_api: dict[str, AsyncMock],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The action passes address and destination on and fetches the tasks again."""
+    await _setup(hass, download_entry)
+    polls = mock_api["download_tasks"].await_count
+
+    await hass.services.async_call(
+        DOMAIN, "add_download", {"url": f" {ADDRESS} "}, blocking=True
+    )
+    mock_api["create_download_task"].assert_awaited_once_with(ADDRESS, None)
+    assert mock_api["download_tasks"].await_count == polls + 1
+
+    await hass.services.async_call(
+        DOMAIN,
+        "add_download",
+        {
+            "config_entry_id": download_entry.entry_id,
+            "url": ADDRESS,
+            "destination": "downloads/iso",
+        },
+        blocking=True,
+    )
+    mock_api["create_download_task"].assert_awaited_with(ADDRESS, "downloads/iso")
+    # The address is passed on only.
+    assert "example.com" not in caplog.text
+
+
+async def test_add_download_errors(
+    hass: HomeAssistant,
+    download_entry: MockConfigEntry,
+    mock_api: dict[str, AsyncMock],
+) -> None:
+    """Refusals of Download Station and failed requests are reported."""
+    await _setup(hass, download_entry)
+
+    mock_api["create_download_task"].side_effect = SynoDownloadCreateError(403)
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(
+            DOMAIN, "add_download", {"url": ADDRESS}, blocking=True
+        )
+    assert err.value.translation_key == "download_create_failed"
+    assert err.value.translation_placeholders == {"code": "403"}
+
+    mock_api["create_download_task"].side_effect = SynoApiError("boom")
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(
+            DOMAIN, "add_download", {"url": ADDRESS}, blocking=True
+        )
+    assert err.value.translation_key == "download_request_failed"
+
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(
+            DOMAIN, "add_download", {"url": "  "}, blocking=True
+        )
+
+
+async def test_add_download_without_group(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
+) -> None:
+    """A NAS without the group Download Station is not a target."""
+    await _setup(hass, config_entry)
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            DOMAIN, "add_download", {"url": ADDRESS}, blocking=True
+        )
+    assert err.value.translation_key == "download_entry_not_found"
+    mock_api["create_download_task"].assert_not_awaited()
+
+
+async def test_add_download_needs_one_nas(
+    hass: HomeAssistant,
+    download_entry: MockConfigEntry,
+    mock_api: dict[str, AsyncMock],
+) -> None:
+    """An unknown NAS, or two without a choice: nothing is sent."""
+    await _setup(hass, download_entry)
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            DOMAIN,
+            "add_download",
+            {"config_entry_id": "unknown", "url": ADDRESS},
+            blocking=True,
+        )
+    assert err.value.translation_key == "download_entry_not_found"
+
+    second = MockConfigEntry(
+        domain=DOMAIN,
+        title="DS220+",
+        unique_id="SECOND",
+        data=dict(download_entry.data),
+    )
+    second.add_to_hass(hass)
+    mock_api["system_info"].return_value = replace(
+        mock_api["system_info"].return_value, serial="SECOND"
+    )
+    await _setup(hass, second)
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            DOMAIN, "add_download", {"url": ADDRESS}, blocking=True
+        )
+    assert err.value.translation_key == "download_entry_ambiguous"
+    mock_api["create_download_task"].assert_not_awaited()
+
+    await hass.services.async_call(
+        DOMAIN,
+        "add_download",
+        {"config_entry_id": second.entry_id, "url": ADDRESS},
+        blocking=True,
+    )
+    mock_api["create_download_task"].assert_awaited_once()

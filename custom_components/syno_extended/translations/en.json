@@ -281,6 +281,35 @@
     },
     "download_request_failed": {
       "message": "The action could not be sent to Download Station."
+    },
+    "download_create_failed": {
+      "message": "Download Station did not add the download (error code {code})."
+    },
+    "download_entry_not_found": {
+      "message": "No loaded NAS with the API group Download Station matches."
+    },
+    "download_entry_ambiguous": {
+      "message": "More than one NAS with Download Station: select the NAS."
+    }
+  },
+  "services": {
+    "add_download": {
+      "name": "Add download",
+      "description": "Adds download tasks to Download Station. The address is passed on to the NAS and neither stored nor logged by the integration.",
+      "fields": {
+        "config_entry_id": {
+          "name": "NAS",
+          "description": "The NAS to add the download to. Only needed with more than one NAS with Download Station."
+        },
+        "url": {
+          "name": "Address",
+          "description": "HTTP, FTP, magnet or ED2K link, or the path of a file in a shared folder. Several addresses are separated by commas."
+        },
+        "destination": {
+          "name": "Destination folder",
+          "description": "Path starting with a shared folder, for example downloads/movies. Empty: the default folder of Download Station."
+        }
+      }
     }
   }
 }

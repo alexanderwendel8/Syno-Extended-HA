@@ -12,6 +12,7 @@ from custom_components.syno_extended.api import (
     SynoApiClient,
     SynoApiError,
     SynoCannotConnect,
+    SynoDownloadCreateError,
     SynoDownloadInfo,
     SynoDownloadStatistic,
     SynoDownloadTask,
@@ -929,3 +930,50 @@ async def test_create_api_client(hass: HomeAssistant) -> None:
     assert client.device_id is None
     client = async_create_api_client(hass, {**CONNECTION, "device_id": "device-1"})
     assert client.device_id == "device-1"
+
+
+async def test_download_create() -> None:
+    """A task is created from an address, optionally with a destination."""
+    info = {
+        "success": True,
+        "data": {
+            **DS_API_INFO["data"],
+            "SYNO.DownloadStation.Task": {
+                "path": "DownloadStation/task.cgi",
+                "minVersion": 1,
+                "maxVersion": 3,
+            },
+        },
+    }
+    address = "https://example.com/file.iso"
+    client = make_client(info, LOGIN, ok(), ok(), error(403), error(105))
+
+    await client.async_create_download_task(address)
+    await client.async_create_download_task(address, "downloads/iso")
+
+    first, second = calls(client)[-2:]
+    assert first[0].endswith("/webapi/DownloadStation/task.cgi")
+    assert first[1]["api"] == "SYNO.DownloadStation.Task"
+    assert first[1]["version"] == 3
+    assert first[1]["method"] == "create"
+    assert first[1]["uri"] == address
+    assert "destination" not in first[1]
+    assert second[1]["destination"] == "downloads/iso"
+
+    # The error names the code of the guide, never the address.
+    with pytest.raises(SynoDownloadCreateError) as err:
+        await client.async_create_download_task(address)
+    assert err.value.code == 403
+    assert err.value.reason == "destination_missing"
+    assert "example.com" not in str(err.value)
+    assert SynoDownloadCreateError(499).reason == "unknown"
+    with pytest.raises(SynoPermissionDenied):
+        await client.async_create_download_task(address)
+
+
+async def test_download_create_needs_version_3() -> None:
+    """An older Download Station has no address parameter: nothing is sent."""
+    client = make_client(DS_API_INFO)
+    with pytest.raises(SynoResponseError, match="needs version 3"):
+        await client.async_create_download_task("https://example.com/file.iso")
+    assert len(calls(client)) == 1

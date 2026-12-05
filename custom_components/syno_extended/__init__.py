@@ -9,7 +9,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers.typing import ConfigType
 
 from .api import (
     SynoApiClient,
@@ -31,6 +32,7 @@ from .coordinator import (
     SynoVmmCoordinator,
 )
 from .entity import nas_device_attributes
+from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,6 +60,14 @@ class SynoRuntimeData:
 
 
 type SynoExtendedConfigEntry = ConfigEntry[SynoRuntimeData]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions; they exist independently of config entries."""
+    async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(

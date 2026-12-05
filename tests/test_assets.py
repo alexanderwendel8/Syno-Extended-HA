@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from PIL import Image
+import yaml
 
 from custom_components.syno_extended.api import (
     VMM_AUTORUN,
@@ -24,6 +25,10 @@ from custom_components.syno_extended.sensor import (
     VM_SENSORS,
     VMM_HOST_SENSORS,
     VMM_STORAGE_SENSORS,
+)
+from custom_components.syno_extended.services import (
+    ADD_DOWNLOAD_SCHEMA,
+    SERVICE_ADD_DOWNLOAD,
 )
 from custom_components.syno_extended.switch import DOWNLOAD_SCHEDULE, VM_POWER
 
@@ -134,6 +139,27 @@ def test_download_station_translations() -> None:
         assert "{count}" in exceptions["download_tasks_refused"]["message"]
         assert "{codes}" in exceptions["download_tasks_refused"]["message"]
         assert exceptions["download_request_failed"]["message"]
+        assert "{code}" in exceptions["download_create_failed"]["message"]
+        assert exceptions["download_entry_not_found"]["message"]
+        assert exceptions["download_entry_ambiguous"]["message"]
+
+
+def test_actions_are_described() -> None:
+    """Every action has fields in services.yaml, an icon and translations."""
+    fields = {SERVICE_ADD_DOWNLOAD: {str(key) for key in ADD_DOWNLOAD_SCHEMA.schema}}
+    described = yaml.safe_load((COMPONENT / "services.yaml").read_text())
+    icons = json.loads((COMPONENT / "icons.json").read_text())["services"]
+    assert set(described) == set(icons) == set(fields)
+    for service, names in fields.items():
+        assert set(described[service]["fields"]) == names
+        assert icons[service]["service"].startswith("mdi:")
+        for language in LANGUAGES:
+            strings = json.loads((COMPONENT / language).read_text(encoding="utf-8"))
+            texts = strings["services"][service]
+            assert texts["name"] and texts["description"]
+            assert set(texts["fields"]) == names
+            for field in texts["fields"].values():
+                assert field["name"] and field["description"]
 
 
 def test_api_groups_are_translated() -> None:

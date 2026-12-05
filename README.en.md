@@ -25,12 +25,14 @@ Tested with a pre-release on one device:
 | Environment | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.0.1b5 (pre-release) |
-| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine |
+| Syno Extended | 0.0.1b8 (pre-release) |
+| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 without tasks |
 
 Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on,
-*Force power off* and the *Autostart* select (Off, Last state).
-Not checked are 2-factor authentication and Download Station.
+*Force power off* and the *Autostart* select (Off, Last state), plus the queries and the
+*schedule* switch of Download Station.
+Not checked are 2-factor authentication and, for Download Station, the counting of
+existing tasks and the buttons *pause all* and *resume all*.
 
 ## Requirements
 
@@ -152,8 +154,9 @@ with the error code, for example not enough memory on the host.
 ### Download Station
 
 Only with the API group *Download Station* turned on. It is based on Synology's official
-"Download Station Web API". **So far only checked with automated tests,
-not yet on a real NAS.**
+"Download Station Web API". **The queries and the
+*schedule* switch are checked on a DS718+ without tasks; the counting of existing tasks
+and the buttons so far only with automated tests.**
 
 **Requirement:** The DSM account needs the application privilege for Download Station
 (DSM: *Control Panel → User & Group → edit the account → Applications*). Without it the
@@ -180,6 +183,34 @@ tasks.
 
 If Download Station rejects an action for some tasks, Home Assistant shows their
 number and the error code.
+
+#### Action "Add download"
+
+The action `syno_extended.add_download` creates new tasks in Download Station.
+**So far only checked with automated tests, not yet on a real NAS.**
+
+| Field | Required | Note |
+|---|---|---|
+| `url` | yes | HTTP, FTP, magnet or ED2K link, or the path of a file in a shared folder; several addresses separated by commas |
+| `destination` | no | destination folder starting with a shared folder, e.g. `downloads/movies`; empty: the default folder of Download Station |
+| `config_entry_id` | no | the NAS; only needed with more than one NAS with Download Station |
+
+```yaml
+action: syno_extended.add_download
+data:
+  url: https://example.com/file.iso
+  destination: downloads/iso
+```
+
+The address is only passed on to the NAS; the integration neither stores nor logs it.
+Like every action with its data, it is however part of automations, scripts and their
+traces in Home Assistant. Credentials for the source and uploading files (e.g. torrent
+files) are not supported by the action.
+
+If Download Station does not accept the download, Home Assistant shows the error code,
+for example 401 (maximum number of tasks reached), 402 (destination denied), 403
+(destination does not exist) or 406 (no default destination). The action needs Download
+Station with version 3 of the API `SYNO.DownloadStation.Task`.
 
 ## Icons
 
