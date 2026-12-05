@@ -1,6 +1,8 @@
 """Fixtures for Syno Extended tests."""
 
 from collections.abc import Generator
+from contextlib import ExitStack
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.const import (
@@ -20,6 +22,7 @@ from custom_components.syno_extended.api import (
     SynoDownloadInfo,
     SynoDownloadStatistic,
     SynoDownloadTask,
+    SynoProject,
     SynoSystemInfo,
     SynoVmGuest,
     SynoVmHost,
@@ -100,9 +103,22 @@ DOWNLOAD_TASKS = [
 ]
 
 CONTAINER_RUNNING = SynoContainer(
-    name="pihole", status="running", image="pihole/pihole:latest", is_package=False
+    name="pihole",
+    status="running",
+    image="pihole/pihole:latest",
+    is_package=False,
+    id="aaaa1111bbbb",
 )
-CONTAINER_STOPPED = SynoContainer(name="db", status="exited", image="postgres:17")
+CONTAINER_STOPPED = SynoContainer(
+    name="db", status="exited", image="postgres:17", id="cccc2222dddd"
+)
+# The project names its container by the long ID.
+PROJECT = SynoProject(
+    id="project-1",
+    name="dns",
+    status="running",
+    container_ids=("aaaa1111bbbb" + "0" * 52,),
+)
 CONTAINER_RESOURCE = SynoContainerResource(
     name="pihole", cpu=1.5, memory_bytes=52428800, memory_percent=2.5
 )
@@ -165,98 +181,35 @@ def container_entry(hass) -> MockConfigEntry:
 @pytest.fixture
 def mock_api() -> Generator[dict[str, AsyncMock]]:
     """Patch the API client methods; no HTTP requests are made."""
-    with (
-        patch.object(SynoApiClient, "async_login", AsyncMock()) as login,
-        patch.object(SynoApiClient, "async_logout", AsyncMock()) as logout,
-        patch.object(
-            SynoApiClient,
-            "async_get_system_info",
-            AsyncMock(return_value=SYSTEM_INFO),
-        ) as system_info,
+    methods: dict[str, tuple[str, Any]] = {
+        "login": ("async_login", None),
+        "logout": ("async_logout", None),
+        "system_info": ("async_get_system_info", SYSTEM_INFO),
         # A NAS without optional packages: no API group to choose from.
-        patch.object(
-            SynoApiClient, "async_get_available_apis", AsyncMock(return_value=set())
-        ) as available_apis,
-        patch.object(
-            SynoApiClient,
-            "async_get_vmm_guests",
-            AsyncMock(return_value=[VM_RUNNING, VM_OFF]),
-        ) as vmm_guests,
-        patch.object(
-            SynoApiClient, "async_get_vmm_hosts", AsyncMock(return_value=[VMM_HOST])
-        ) as vmm_hosts,
-        patch.object(
-            SynoApiClient,
-            "async_get_vmm_storages",
-            AsyncMock(return_value=[VMM_STORAGE]),
-        ) as vmm_storages,
-        patch.object(
-            SynoApiClient, "async_vmm_guest_action", AsyncMock()
-        ) as vmm_guest_action,
-        patch.object(
-            SynoApiClient, "async_vmm_set_autorun", AsyncMock()
-        ) as vmm_set_autorun,
-        patch.object(
-            SynoApiClient,
-            "async_get_download_info",
-            AsyncMock(return_value=DOWNLOAD_INFO),
-        ) as download_info,
-        patch.object(
-            SynoApiClient,
-            "async_get_download_statistic",
-            AsyncMock(return_value=DOWNLOAD_STATISTIC),
-        ) as download_statistic,
-        patch.object(
-            SynoApiClient,
-            "async_get_download_tasks",
-            AsyncMock(return_value=list(DOWNLOAD_TASKS)),
-        ) as download_tasks,
-        patch.object(
-            SynoApiClient,
-            "async_get_download_schedule",
-            AsyncMock(return_value=True),
-        ) as download_schedule,
-        patch.object(
-            SynoApiClient, "async_set_download_schedule", AsyncMock()
-        ) as set_download_schedule,
-        patch.object(
-            SynoApiClient, "async_download_task_action", AsyncMock()
-        ) as download_task_action,
-        patch.object(
-            SynoApiClient, "async_create_download_task", AsyncMock()
-        ) as create_download_task,
-        patch.object(
-            SynoApiClient,
-            "async_get_containers",
-            AsyncMock(return_value=[CONTAINER_RUNNING, CONTAINER_STOPPED]),
-        ) as containers,
-        patch.object(
-            SynoApiClient,
-            "async_get_container_resources",
-            AsyncMock(return_value=[CONTAINER_RESOURCE]),
-        ) as container_resources,
-        patch.object(
-            SynoApiClient, "async_container_action", AsyncMock()
-        ) as container_action,
-    ):
+        "available_apis": ("async_get_available_apis", set()),
+        "vmm_guests": ("async_get_vmm_guests", [VM_RUNNING, VM_OFF]),
+        "vmm_hosts": ("async_get_vmm_hosts", [VMM_HOST]),
+        "vmm_storages": ("async_get_vmm_storages", [VMM_STORAGE]),
+        "vmm_guest_action": ("async_vmm_guest_action", None),
+        "vmm_set_autorun": ("async_vmm_set_autorun", None),
+        "download_info": ("async_get_download_info", DOWNLOAD_INFO),
+        "download_statistic": ("async_get_download_statistic", DOWNLOAD_STATISTIC),
+        "download_tasks": ("async_get_download_tasks", list(DOWNLOAD_TASKS)),
+        "download_schedule": ("async_get_download_schedule", True),
+        "set_download_schedule": ("async_set_download_schedule", None),
+        "download_task_action": ("async_download_task_action", None),
+        "create_download_task": ("async_create_download_task", None),
+        "containers": ("async_get_containers", [CONTAINER_RUNNING, CONTAINER_STOPPED]),
+        "container_resources": ("async_get_container_resources", [CONTAINER_RESOURCE]),
+        "container_action": ("async_container_action", None),
+        # A NAS without the project API.
+        "projects": ("async_get_projects", None),
+        "project_action": ("async_project_action", None),
+    }
+    with ExitStack() as stack:
         yield {
-            "login": login,
-            "logout": logout,
-            "system_info": system_info,
-            "available_apis": available_apis,
-            "vmm_guests": vmm_guests,
-            "vmm_hosts": vmm_hosts,
-            "vmm_storages": vmm_storages,
-            "vmm_guest_action": vmm_guest_action,
-            "vmm_set_autorun": vmm_set_autorun,
-            "download_info": download_info,
-            "download_statistic": download_statistic,
-            "download_tasks": download_tasks,
-            "download_schedule": download_schedule,
-            "set_download_schedule": set_download_schedule,
-            "download_task_action": download_task_action,
-            "create_download_task": create_download_task,
-            "containers": containers,
-            "container_resources": container_resources,
-            "container_action": container_action,
+            key: stack.enter_context(
+                patch.object(SynoApiClient, method, AsyncMock(return_value=value))
+            )
+            for key, (method, value) in methods.items()
         }

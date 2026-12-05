@@ -25,6 +25,7 @@ from custom_components.syno_extended.api import (
     SynoInvalidAuth,
     SynoOtpRequired,
     SynoPermissionDenied,
+    SynoProject,
     SynoResponseError,
     SynoSystemInfo,
     SynoVmGuest,
@@ -175,7 +176,7 @@ async def test_system_info_logs_in_first() -> None:
             "SYNO.Virtualization.API.Storage,SYNO.DownloadStation.Info,"
             "SYNO.DownloadStation.Schedule,SYNO.DownloadStation.Statistic,"
             "SYNO.DownloadStation.Task,SYNO.Docker.Container,"
-            "SYNO.Docker.Container.Resource"
+            "SYNO.Docker.Container.Resource,SYNO.Docker.Project"
         ),
     }
     assert login[0] == "https://nas.local:5001/webapi/entry.cgi"
@@ -1043,6 +1044,7 @@ async def test_container_lists() -> None:
             status="running",
             image="pihole/pihole:latest",
             is_package=False,
+            id="0123456789ab",
         ),
         SynoContainer(name="db", status="exited"),
         SynoContainer(name="web", status="stopped"),
@@ -1097,3 +1099,89 @@ async def test_container_action() -> None:
     assert "pihole" not in str(err.value)
     with pytest.raises(ValueError):
         await client.async_container_action("pihole", "delete")
+
+
+PROJECT_API_INFO = {
+    "success": True,
+    "data": {
+        **DOCKER_API_INFO["data"],
+        "SYNO.Docker.Project": {
+            "path": "entry.cgi",
+            "requestFormat": "JSON",
+            "maxVersion": 1,
+        },
+    },
+}
+PROJECT = {
+    "id": "0f6c5d2e-1111-2222-3333-444444444444",
+    "name": "dns",
+    "status": "RUNNING",
+    "state": "",
+    "containerIds": ["aaaa1111", 5, "bbbb2222"],
+    "path": "/volume1/docker/dns",
+    "content": "services: secret",
+}
+
+
+async def test_projects() -> None:
+    """Projects come as an object by ID; the Compose file is not kept."""
+    client = make_client(
+        PROJECT_API_INFO,
+        LOGIN,
+        ok(
+            **{
+                PROJECT["id"]: PROJECT,
+                "stopped": {"id": "stopped", "name": "web", "status": "STOPPED"},
+                # Entries that cannot be read are skipped.
+                "no-status": {"id": "no-status", "name": "x"},
+                "total": 3,
+            }
+        ),
+        {"success": True, "data": []},
+    )
+    assert await client.async_get_projects() == [
+        SynoProject(
+            id=PROJECT["id"],
+            name="dns",
+            status="running",
+            container_ids=("aaaa1111", "bbbb2222"),
+        ),
+        SynoProject(id="stopped", name="web", status="stopped"),
+    ]
+    assert calls(client)[-1][1] == {
+        "api": "SYNO.Docker.Project",
+        "version": 1,
+        "method": "list",
+        "_sid": "session-1",
+        "SynoToken": "token-1",
+    }
+    with pytest.raises(SynoResponseError):
+        await client.async_get_projects()
+
+
+async def test_projects_without_api() -> None:
+    """The older package Docker has no projects: nothing is requested."""
+    client = make_client(DOCKER_API_INFO)
+    assert await client.async_get_projects() is None
+    assert len(calls(client)) == 1
+
+
+async def test_project_action() -> None:
+    """Actions name the project by ID and wait longer than other requests."""
+    client = make_client(PROJECT_API_INFO, LOGIN, {"success": True}, error(2102))
+    await client.async_project_action("project-1", "start")
+    assert calls(client)[-1][1] == {
+        "api": "SYNO.Docker.Project",
+        "version": 1,
+        "method": "start",
+        "id": '"project-1"',
+        "_sid": "session-1",
+        "SynoToken": "token-1",
+    }
+    timeouts = client._session.timeouts  # type: ignore[attr-defined]
+    assert timeouts[-1] == DOCKER_ACTION_TIMEOUT
+    with pytest.raises(SynoContainerError) as err:
+        await client.async_project_action("project-1", "stop")
+    assert err.value.code == 2102
+    with pytest.raises(ValueError):
+        await client.async_project_action("project-1", "build")

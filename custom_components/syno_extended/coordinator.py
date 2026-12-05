@@ -5,11 +5,12 @@ The DSM Web API has no push mechanism, so data is polled.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
+import inspect
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -28,12 +29,13 @@ from .api import (
     SynoDownloadTask,
     SynoInvalidAuth,
     SynoPermissionDenied,
+    SynoProject,
     SynoSystemInfo,
     SynoVmGuest,
     SynoVmHost,
     SynoVmStorage,
 )
-from .const import DOMAIN
+from .const import DOMAIN, MANUFACTURER
 
 if TYPE_CHECKING:
     from . import SynoExtendedConfigEntry
@@ -44,6 +46,16 @@ _LOGGER = logging.getLogger(__name__)
 # a request: fetch the data once more after this many seconds instead of at
 # the next interval.
 FOLLOW_UP_SECONDS = 10
+
+PROJECT_MODEL = "Project"
+
+# Home Assistant 2026.8+ links child devices by the parent's registry ID
+# (`via_device_id`); `via_device` (parent identifier) is deprecated there and
+# removed in 2027.8. Older versions only know `via_device`.
+SUPPORTS_VIA_DEVICE_ID = (
+    "via_device_id"
+    in inspect.signature(dr.DeviceRegistry.async_get_or_create).parameters
+)
 
 
 class SynoSystemCoordinator(DataUpdateCoordinator[SynoSystemInfo]):
@@ -88,12 +100,18 @@ def container_device_identifier(serial: str, name: str) -> tuple[str, str]:
     return (DOMAIN, f"{serial}_container_{name}")
 
 
+def project_device_identifier(serial: str, project_id: str) -> tuple[str, str]:
+    """Return the device identifier of a Compose project of a NAS."""
+    return (DOMAIN, f"{serial}_project_{project_id}")
+
+
 @callback
 def _async_sync_child_devices(
     hass: HomeAssistant,
     entry_id: str,
     prefix: str,
     current: dict[tuple[str, str], str],
+    parents: Mapping[tuple[str, str], str] | None = None,
 ) -> None:
     """Remove child devices that are gone, rename renamed ones.
 
@@ -102,6 +120,8 @@ def _async_sync_child_devices(
     with. Compares against the device registry, so objects deleted while Home
     Assistant was not running are found as well. Removing a device also
     removes its entities. A name set by the user (``name_by_user``) is kept.
+    ``parents`` maps identifiers to the registry ID of the device they belong
+    below; a device below another one is moved.
     """
     registry = dr.async_get(hass)
     for device in dr.async_entries_for_config_entry(registry, entry_id):
@@ -117,8 +137,11 @@ def _async_sync_child_devices(
             continue  # The NAS itself or a device of another group.
         if (name := current.get(identifier)) is None:
             registry.async_remove_device(device.id)
-        elif device.name != name:
+            continue
+        if device.name != name:
             registry.async_update_device(device.id, name=name)
+        if parents and device.via_device_id != parents[identifier]:
+            registry.async_update_device(device.id, via_device_id=parents[identifier])
 
 
 @dataclass(frozen=True, slots=True)
@@ -318,6 +341,10 @@ class SynoContainerData:
     containers: dict[str, SynoContainer]
     # Empty if the NAS refused the load at the last update.
     resources: dict[str, SynoContainerResource] = field(default_factory=dict)
+    # Compose projects by ID; empty if the NAS has none or no such API.
+    projects: dict[str, SynoProject] = field(default_factory=dict)
+    # Name of a container -> ID of the project it belongs to.
+    container_projects: dict[str, str] = field(default_factory=dict)
 
 
 class SynoContainerCoordinator(SynoGroupCoordinator[SynoContainerData]):
@@ -344,32 +371,62 @@ class SynoContainerCoordinator(SynoGroupCoordinator[SynoContainerData]):
         self.serial = serial
         # Registry ID of the NAS device, parent of the containers.
         self.nas_device_id = nas_device_id
-        # Whether the failure of the load is already in the log.
-        self._resources_reported = False
+        # Registry IDs of the project devices, by project ID.
+        self.project_device_ids: dict[str, str] = {}
+        # Optional requests whose failure is already in the log.
+        self._reported: set[str] = set()
 
-    async def _async_update_data(self) -> SynoContainerData:
-        """Fetch the containers and, if the NAS offers it, their load.
+    async def _async_optional[T](
+        self, what: str, request: Awaitable[T], fallback: T
+    ) -> T:
+        """Await a request the containers work without.
 
-        Without the load the containers still work: its sensors are then
-        unknown, and the failure is logged once.
+        A refusal is logged once and answered with ``fallback``. A NAS that
+        cannot be reached or a lost login fails the whole update.
         """
         try:
-            containers = await self.client.async_get_containers()
-            try:
-                resources = await self.client.async_get_container_resources()
-            except SynoCannotConnect:
+            result = await request
+        except SynoCannotConnect:
+            raise
+        except SynoApiError as err:
+            if isinstance(err, SynoInvalidAuth) and not isinstance(
+                err, SynoPermissionDenied
+            ):
                 raise
-            except SynoApiError as err:
-                if isinstance(err, SynoInvalidAuth) and not isinstance(
-                    err, SynoPermissionDenied
-                ):
-                    raise
-                resources = []
-                if not self._resources_reported:
-                    self._resources_reported = True
-                    _LOGGER.warning("Container Manager: load failed: %s", err)
-            else:
-                self._resources_reported = False
+            if what not in self._reported:
+                self._reported.add(what)
+                _LOGGER.warning("Container Manager: %s failed: %s", what, err)
+            return fallback
+        self._reported.discard(what)
+        return result
+
+    def parent_device_id(self, container_name: str) -> str:
+        """Return the registry ID of the device a container belongs below."""
+        project_id = self.data.container_projects.get(container_name)
+        return self.project_device_ids.get(project_id or "", self.nas_device_id)
+
+    def via_nas(self) -> dict[str, Any]:
+        """Return the link of a device to the NAS device."""
+        if SUPPORTS_VIA_DEVICE_ID:
+            return {"via_device_id": self.nas_device_id}
+        return {"via_device": (DOMAIN, self.serial)}
+
+    async def _async_update_data(self) -> SynoContainerData:
+        """Fetch the containers and, if the NAS offers them, load and projects.
+
+        Without the load the containers still work: its sensors are then
+        unknown. Without the projects the last known ones are kept, so that
+        the devices do not disappear because of one refused request.
+        """
+        previous = self.data.projects if self.data else {}
+        try:
+            containers = await self.client.async_get_containers()
+            resources = await self._async_optional(
+                "load", self.client.async_get_container_resources(), []
+            )
+            projects = await self._async_optional(
+                "projects", self.client.async_get_projects(), list(previous.values())
+            )
         except SynoPermissionDenied as err:
             # No new login: the permission has to be granted in DSM.
             raise UpdateFailed(
@@ -382,14 +439,63 @@ class SynoContainerCoordinator(SynoGroupCoordinator[SynoContainerData]):
         data = SynoContainerData(
             containers={container.name: container for container in containers},
             resources={resource.name: resource for resource in resources},
+            projects={project.id: project for project in projects or ()},
+        )
+        for project in data.projects.values():
+            for container in containers:
+                # Docker shortens IDs: one may be the beginning of the other.
+                if container.id and any(
+                    item.startswith(container.id) or container.id.startswith(item)
+                    for item in project.container_ids
+                    if item
+                ):
+                    data.container_projects[container.name] = project.id
+        self._async_sync_devices(data)
+        return data
+
+    @callback
+    def _async_sync_devices(self, data: SynoContainerData) -> None:
+        """Bring the devices of projects and containers in line with the NAS.
+
+        Projects are registered here, not by their entities: the containers
+        refer to them as parent.
+        """
+        registry = dr.async_get(self.hass)
+        entry_id = self.config_entry.entry_id
+        self.project_device_ids = {
+            project.id: registry.async_get_or_create(
+                config_entry_id=entry_id,
+                identifiers={project_device_identifier(self.serial, project.id)},
+                name=project.name,
+                manufacturer=MANUFACTURER,
+                model=PROJECT_MODEL,
+                **self.via_nas(),
+            ).id
+            for project in data.projects.values()
+        }
+        _async_sync_child_devices(
+            self.hass,
+            entry_id,
+            project_device_identifier(self.serial, "")[1],
+            {
+                project_device_identifier(self.serial, project.id): project.name
+                for project in data.projects.values()
+            },
         )
         _async_sync_child_devices(
             self.hass,
-            self.config_entry.entry_id,
+            entry_id,
             container_device_identifier(self.serial, "")[1],
             {
                 container_device_identifier(self.serial, name): name
                 for name in data.containers
             },
+            {
+                container_device_identifier(self.serial, name): (
+                    self.project_device_ids.get(
+                        data.container_projects.get(name, ""), self.nas_device_id
+                    )
+                )
+                for name in data.containers
+            },
         )
-        return data

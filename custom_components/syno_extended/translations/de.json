@@ -238,6 +238,17 @@
       },
       "container_memory_usage": {
         "name": "Arbeitsspeicherauslastung"
+      },
+      "project_status": {
+        "name": "Status",
+        "state": {
+          "running": "Läuft",
+          "stopped": "Gestoppt",
+          "error": "Fehler"
+        }
+      },
+      "project_containers": {
+        "name": "Container"
       }
     },
     "switch": {
@@ -248,6 +259,9 @@
         "name": "Download Station Zeitplan"
       },
       "container_running": {
+        "name": "Gestartet"
+      },
+      "project_running": {
         "name": "Gestartet"
       }
     },
@@ -330,6 +344,12 @@
     },
     "container_request_failed": {
       "message": "Die Aktion für {name} konnte nicht an das NAS gesendet werden."
+    },
+    "project_refused": {
+      "message": "Container Manager hat die Aktion für das Projekt {name} abgelehnt (Fehlercode {code})."
+    },
+    "project_request_failed": {
+      "message": "Die Aktion für das Projekt {name} konnte nicht an das NAS gesendet werden."
     }
   },
   "services": {

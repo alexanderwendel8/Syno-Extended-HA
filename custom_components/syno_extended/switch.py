@@ -19,6 +19,7 @@ from .coordinator import SynoDownloadCoordinator
 from .entity import (
     SynoContainerEntity,
     SynoDownloadEntity,
+    SynoProjectEntity,
     SynoVmEntity,
     async_add_object_entities,
     async_add_vmm_entities,
@@ -44,6 +45,12 @@ CONTAINER_RUNNING = SwitchEntityDescription(
 # States in which the container is started; "exited", "created", "dead" and
 # the coarse "stopped" of DSM are off.
 CONTAINER_ON_STATES = frozenset({"running", "restarting", "paused"})
+
+PROJECT_RUNNING = SwitchEntityDescription(
+    key="running",
+    translation_key="project_running",
+    device_class=SwitchDeviceClass.SWITCH,
+)
 
 DOWNLOAD_SCHEDULE = SwitchEntityDescription(
     key="schedule",
@@ -104,6 +111,20 @@ async def async_setup_entry(
                 ),
             )
         )
+        entry.async_on_unload(
+            async_add_object_entities(
+                containers,
+                async_add_entities,
+                lambda data: data.projects,
+                lambda project_id: (
+                    SynoProjectSwitch(
+                        containers,
+                        containers.data.projects[project_id],
+                        PROJECT_RUNNING,
+                    ),
+                ),
+            )
+        )
 
     if (vmm := entry.runtime_data.vmm_coordinator) is None:
         return
@@ -155,6 +176,25 @@ class SynoContainerSwitch(SynoContainerEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Stop the container."""
         await self._async_container_action("stop")
+
+
+class SynoProjectSwitch(SynoProjectEntity, SwitchEntity):
+    """Starts and stops a Compose project."""
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return whether the project runs; a project with an error is off."""
+        if (project := self.project) is None:
+            return None
+        return project.status == "running"
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Start the project."""
+        await self._async_project_action("start")
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Stop the project."""
+        await self._async_project_action("stop")
 
 
 class SynoDownloadScheduleSwitch(SynoDownloadEntity, SwitchEntity):

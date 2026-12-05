@@ -19,7 +19,8 @@ Custom Integration für Home Assistant, die ein Synology NAS über die
   *Autostart*, dazu Hosts und Speicher des Clusters mit Auslastung
 - **Container Manager** (wählbar): jeder Container als
   Gerät mit Status, CPU- und Arbeitsspeicherauslastung, Schalter zum Starten und Stoppen
-  und Knopf *Neu starten*
+  und Knopf *Neu starten*; Compose-Projekte als Gerät mit Status und Schalter
+  (**Projekte noch an keinem NAS geprüft**)
 
 ## Getestete Geräte
 
@@ -40,8 +41,8 @@ abgeschlossen), und von Container Manager die Abfragen eines Containers, der Sch
 *Gestartet* (Stoppen und Starten) und der Knopf *Neu starten*.
 Nicht geprüft sind 2-Faktor-Authentifizierung sowie von Download Station die Zustände
 „Seeding“ und „Fehler“ und andere Adressarten als HTTPS, von Container Manager andere
-Zustände als „Läuft“ und „Beendet“, mehrere Container, abgelehnte Aktionen und ein Konto
-ohne Administratorrechte.
+Zustände als „Läuft“ und „Beendet“, mehrere Container, abgelehnte Aktionen, ein Konto
+ohne Administratorrechte und die Projekte.
 
 ## Voraussetzungen
 
@@ -188,7 +189,21 @@ Umgebungsvariablen, Befehle und Labels der Container liest die Integration nicht
 | Gestartet | Schalter | startet und stoppt den Container |
 | Neu starten | Knopf | startet den Container neu |
 
-Neue Container erscheinen beim nächsten Abruf von selbst. Wird ein Container gelöscht
+#### Projekte
+
+**Noch an keinem NAS geprüft.** Meldet das NAS die Schnittstelle für Compose-Projekte
+(`SYNO.Docker.Project`; das ältere Paket „Docker“ hat sie nicht), ist jedes Projekt ein
+eigenes Gerät unterhalb des NAS. Die Container eines Projekts hängen dann unter dem
+Projekt statt direkt unter dem NAS. Die Compose-Datei ruft die Integration nicht ab.
+
+| Entität | Typ | Hinweis |
+|---|---|---|
+| Status | Sensor | Läuft, Gestoppt oder Fehler; andere Zustände erscheinen als unbekannt |
+| Container | Sensor (Diagnose) | Anzahl der Container des Projekts |
+| Gestartet | Schalter | startet und stoppt das Projekt; bei „Fehler“ ist er aus |
+
+Neue Container und Projekte erscheinen beim nächsten Abruf von selbst. Ein gelöschtes
+Projekt verliert sein Gerät; seine Container hängen danach wieder unter dem NAS. Wird ein Container gelöscht
 oder umbenannt, verschwindet sein Gerät mit allen Entitäten; unter dem neuen Namen
 entsteht ein neues Gerät. Starten, Stoppen und Neustarten dauern so lange, wie der
 Container dafür braucht (bis zu zwei Minuten). Lehnt Container Manager eine Aktion ab,
@@ -272,7 +287,7 @@ Daten daher regelmäßig ab. Unter *⋮ → Optionen* einstellbar:
 
 | Option | Standard | Hinweis |
 |---|---|---|
-| Abrufintervall | 60 s | min. 30 s; gilt auch für Virtual Machine Manager (drei Anfragen je Abruf) und Container Manager (zwei Anfragen je Abruf) |
+| Abrufintervall | 60 s | min. 30 s; gilt auch für Virtual Machine Manager (drei Anfragen je Abruf) und Container Manager (zwei bis drei Anfragen je Abruf) |
 
 Der Verbindungsaufbau folgt dem „DSM Login Web API Guide“ von Synology: Die
 Integration fragt zuerst ab, wo die benötigten APIs liegen und welche Versionen

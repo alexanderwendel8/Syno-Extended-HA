@@ -19,7 +19,8 @@ Assistant user interface.
   *Autostart*, plus hosts and storages of the cluster with their usage
 - **Container Manager** (selectable): every container as a
   device with status, CPU and memory usage, a switch to start and stop it and the button
-  *Restart*
+  *Restart*; Compose projects as a device with status and switch
+  (**projects not yet checked on any NAS**)
 
 ## Tested devices
 
@@ -39,8 +40,8 @@ downloading, finished), and, for Container Manager, the queries of one container
 *Running* switch (stop and start) and the *Restart* button.
 Not checked are 2-factor authentication and, for Download Station, the states "seeding"
 and "error" and address types other than HTTPS, and, for Container Manager, states
-other than "Running" and "Exited", several containers, rejected actions and an account
-without administrator rights.
+other than "Running" and "Exited", several containers, rejected actions, an account
+without administrator rights and the projects.
 
 ## Requirements
 
@@ -186,7 +187,21 @@ integration does not read environment variables, commands or labels of the conta
 | Running | Switch | starts and stops the container |
 | Restart | Button | restarts the container |
 
-New containers show up by themselves with the next update. If a container is deleted or
+#### Projects
+
+**Not yet checked on any NAS.** If the NAS offers the interface for Compose projects
+(`SYNO.Docker.Project`; the older package "Docker" does not have it), every project is a
+device of its own below the NAS. The containers of a project then hang below the project
+instead of directly below the NAS. The integration does not request the Compose file.
+
+| Entity | Type | Note |
+|---|---|---|
+| Status | Sensor | Running, Stopped or Error; other states show as unknown |
+| Containers | Sensor (diagnostic) | number of containers of the project |
+| Running | Switch | starts and stops the project; off with "Error" |
+
+New containers and projects show up by themselves with the next update. A deleted
+project loses its device; its containers then hang below the NAS again. If a container is deleted or
 renamed, its device disappears with all entities; a new device is created under the new
 name. Starting, stopping and restarting take as long as the container needs for it (up
 to two minutes). If Container Manager rejects an action, Home Assistant shows the error
@@ -270,7 +285,7 @@ the data regularly. Adjustable under *⋮ → Options*:
 
 | Option | Default | Note |
 |---|---|---|
-| Update interval | 60 s | min. 30 s; also applies to Virtual Machine Manager (three requests per update) and Container Manager (two requests per update) |
+| Update interval | 60 s | min. 30 s; also applies to Virtual Machine Manager (three requests per update) and Container Manager (two to three requests per update) |
 
 The connection follows Synology's "DSM Login Web API Guide": the integration
 first asks where the required APIs live and which versions the NAS supports

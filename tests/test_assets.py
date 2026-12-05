@@ -8,6 +8,7 @@ import yaml
 
 from custom_components.syno_extended.api import (
     DOCKER_CONTAINER_STATES,
+    DOCKER_PROJECT_STATES,
     VMM_AUTORUN,
     VMM_ERRORS,
     VMM_GUEST_STATES,
@@ -24,6 +25,7 @@ from custom_components.syno_extended.select import VM_AUTOSTART
 from custom_components.syno_extended.sensor import (
     CONTAINER_SENSORS,
     DOWNLOAD_SENSORS,
+    PROJECT_SENSORS,
     SYSTEM_SENSORS,
     VM_SENSORS,
     VMM_HOST_SENSORS,
@@ -37,6 +39,7 @@ from custom_components.syno_extended.switch import (
     CONTAINER_ON_STATES,
     CONTAINER_RUNNING,
     DOWNLOAD_SCHEDULE,
+    PROJECT_RUNNING,
     VM_POWER,
 )
 
@@ -47,6 +50,7 @@ ALL_SENSORS = (
     *VMM_STORAGE_SENSORS,
     *DOWNLOAD_SENSORS,
     *CONTAINER_SENSORS,
+    *PROJECT_SENSORS,
 )
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "syno_extended"
@@ -175,24 +179,31 @@ def test_container_manager_translations() -> None:
     """States, switch, button and error messages of containers are translated."""
     icons = json.loads((COMPONENT / "icons.json").read_text())["entity"]
     assert icons["switch"][CONTAINER_RUNNING.translation_key]["default"]
+    assert icons["switch"][PROJECT_RUNNING.translation_key]["default"]
     assert set(DOCKER_CONTAINER_STATES) >= CONTAINER_ON_STATES
     for language in LANGUAGES:
         strings = json.loads((COMPONENT / language).read_text(encoding="utf-8"))
         entity = strings["entity"]
         assert entity["switch"][CONTAINER_RUNNING.translation_key]["name"]
         assert entity["button"][CONTAINER_RESTART.translation_key]["name"]
+        assert entity["switch"][PROJECT_RUNNING.translation_key]["name"]
+        assert set(entity["sensor"]["project_status"]["state"]) == set(
+            DOCKER_PROJECT_STATES
+        )
         assert set(entity["sensor"]["container_status"]["state"]) == set(
             DOCKER_CONTAINER_STATES
         )
         messages = {
             key: message["message"]
             for key, message in strings["exceptions"].items()
-            if key.startswith("container_")
+            if key.startswith(("container_", "project_"))
         }
         assert set(messages) == {
             "container_start_failed",
             "container_refused",
             "container_request_failed",
+            "project_refused",
+            "project_request_failed",
         }
         for message in messages.values():
             assert "{name}" in message

@@ -238,6 +238,17 @@
       },
       "container_memory_usage": {
         "name": "Memory usage"
+      },
+      "project_status": {
+        "name": "Status",
+        "state": {
+          "running": "Running",
+          "stopped": "Stopped",
+          "error": "Error"
+        }
+      },
+      "project_containers": {
+        "name": "Containers"
       }
     },
     "switch": {
@@ -248,6 +259,9 @@
         "name": "Download Station schedule"
       },
       "container_running": {
+        "name": "Running"
+      },
+      "project_running": {
         "name": "Running"
       }
     },
@@ -330,6 +344,12 @@
     },
     "container_request_failed": {
       "message": "The action for {name} could not be sent to the NAS."
+    },
+    "project_refused": {
+      "message": "Container Manager rejected the action for the project {name} (error code {code})."
+    },
+    "project_request_failed": {
+      "message": "The action for the project {name} could not be sent to the NAS."
     }
   },
   "services": {

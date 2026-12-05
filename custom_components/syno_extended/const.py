@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "syno_extended"
+MANUFACTURER: Final = "Synology"
 
 # DSM default port for HTTPS. Plain HTTP (5000) is not supported, because the
 # password would be sent unencrypted.
