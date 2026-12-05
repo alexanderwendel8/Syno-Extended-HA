@@ -75,6 +75,11 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 - Virtual Machine Manager: after the switch, the button or the autostart select, the state
   is fetched once more after 10 seconds. Until now the new state often only appeared at the
   next regular update, because the NAS still reports the old one right after the request.
+- Virtual Machine Manager: powering on reported the error "is already powered on" (error
+  code 904) although the machine was started by it. On a real NAS the power-on request
+  only answers after many seconds; if the caller gives up before that and repeats it, the
+  second request hits the machine that is already starting. A machine that already is in
+  the requested state now counts as success (also when turning off, error code 907).
 
 ### Development
 

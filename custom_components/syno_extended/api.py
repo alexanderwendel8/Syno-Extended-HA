@@ -148,6 +148,11 @@ VMM_ERRORS = {
     908: "insufficient_cpu",  # Insufficient CPU threads for reservation.
 }
 
+# Error code that says the machine already is in the state an action asks for.
+# Not a failure: powering on blocks for many seconds on a real NAS, so a
+# caller that gave up and repeats the request gets this answer.
+VMM_ALREADY_DONE = {"poweron": 904, "shutdown": 907, "poweroff": 907}
+
 
 class SynoApiError(Exception):
     """Base error for the DSM API client."""
@@ -668,12 +673,16 @@ class SynoApiClient:
         ``SYNO.Virtualization.API.Guest.Action``, methods ``poweron``,
         ``shutdown`` (turn off) and ``poweroff`` (force power off). Without a
         host the cluster setting decides where the machine is powered on.
+        A machine that already is in the requested state is not an error.
         """
         if action not in VMM_GUEST_ACTIONS:
             raise ValueError(f"unknown action {action}")
         try:
             await self._async_call(API_VMM_GUEST_ACTION, action, guest_id=guest_id)
         except SynoErrorCode as err:
+            if err.code == VMM_ALREADY_DONE[action]:
+                _LOGGER.debug("%s: nothing to do (error code %s)", action, err.code)
+                return
             raise SynoVmmError(err.code) from err
 
     async def async_vmm_set_autorun(self, guest_id: str, autorun: int) -> None:

@@ -77,6 +77,11 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
 - Virtual Machine Manager: Nach Schalter, Knopf oder Autostart-Auswahl wird der Zustand
   nach 10 Sekunden noch einmal abgerufen. Bisher erschien der neue Zustand oft erst beim
   nächsten regulären Abruf, weil das NAS direkt nach dem Befehl noch den alten meldet.
+- Virtual Machine Manager: Das Einschalten meldete den Fehler „ist bereits eingeschaltet“
+  (Fehlercode 904), obwohl die Maschine dadurch gestartet wurde. Am echten NAS antwortet
+  der Startbefehl erst nach vielen Sekunden; gibt der Aufrufer vorher auf und wiederholt
+  ihn, trifft der zweite Befehl die schon startende Maschine. Ist die Maschine bereits im
+  gewünschten Zustand, gilt das jetzt als Erfolg (auch beim Ausschalten, Fehlercode 907).
 
 ### Entwicklung
 

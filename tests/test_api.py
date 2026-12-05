@@ -483,6 +483,18 @@ async def test_vmm_guest_action() -> None:
     with pytest.raises(ValueError):
         await client.async_vmm_guest_action("guest-1", "delete")
 
+    # Already in the requested state: not an error.
+    client = make_client(
+        VMM_API_INFO, LOGIN, error(904), error(907), error(907), error(907)
+    )
+    await client.async_vmm_guest_action("guest-1", "poweron")
+    await client.async_vmm_guest_action("guest-1", "shutdown")
+    await client.async_vmm_guest_action("guest-1", "poweroff")
+    # The code of the other direction stays an error.
+    with pytest.raises(SynoVmmError) as err:
+        await client.async_vmm_guest_action("guest-1", "poweron")
+    assert (err.value.code, err.value.reason) == (907, "already_off")
+
 
 async def test_vmm_set_autorun() -> None:
     """The autostart setting is changed with the method set."""
