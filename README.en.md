@@ -25,12 +25,14 @@ Tested with a pre-release on one device:
 | Environment | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.0.1b5 (pre-release) |
-| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine |
+| Syno Extended | 0.0.1b8 (pre-release) |
+| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 without tasks |
 
 Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on,
-*Force power off* and the *Autostart* select (Off, Last state).
-Not checked are 2-factor authentication and Download Station.
+*Force power off* and the *Autostart* select (Off, Last state), plus the queries and the
+*schedule* switch of Download Station.
+Not checked are 2-factor authentication and, for Download Station, the counting of
+existing tasks and the buttons *pause all* and *resume all*.
 
 ## Requirements
 
@@ -152,8 +154,9 @@ with the error code, for example not enough memory on the host.
 ### Download Station
 
 Only with the API group *Download Station* turned on. It is based on Synology's official
-"Download Station Web API". **So far only checked with automated tests,
-not yet on a real NAS.**
+"Download Station Web API". **The queries and the
+*schedule* switch are checked on a DS718+ without tasks; the counting of existing tasks
+and the buttons so far only with automated tests.**
 
 **Requirement:** The DSM account needs the application privilege for Download Station
 (DSM: *Control Panel → User & Group → edit the account → Applications*). Without it the

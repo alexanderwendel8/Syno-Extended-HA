@@ -47,8 +47,9 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
   NAS device the sensors **download speed**, **upload speed**, **tasks** (total, active,
   paused, finished, seeding, with error) and **version**, the buttons **pause all** and
   **resume all** and the switch **schedule** (only with an account that may manage
-  Download Station). Titles, addresses and owners of the tasks are not read. **So far
-  only checked with automated tests, not yet on a real NAS.**
+  Download Station). Titles, addresses and owners of the tasks are not read. **The queries and the
+  *schedule* switch are checked on a DS718+ without tasks; the counting of existing tasks
+  and the buttons so far only with automated tests.**
 
 ### Setup
 

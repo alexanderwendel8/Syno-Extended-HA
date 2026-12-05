@@ -49,8 +49,9 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
   **Aufgaben** (gesamt, aktiv, pausiert, abgeschlossen, im Seeding, mit Fehler) und
   **Version**, die Knöpfe **alle pausieren** und **alle fortsetzen** sowie der Schalter
   **Zeitplan** (nur mit einem Konto, das Download Station verwalten darf). Titel, Adressen
-  und Besitzer der Aufgaben werden nicht ausgelesen. **Bisher nur mit automatischen Tests
-  geprüft, noch nicht an einem echten NAS.**
+  und Besitzer der Aufgaben werden nicht ausgelesen. **Abfragen und der Schalter
+  *Zeitplan* sind an einer DS718+ ohne Aufgaben geprüft; die Zählung vorhandener Aufgaben
+  und die Knöpfe bisher nur mit automatischen Tests.**
 
 ### Einrichtung
 
