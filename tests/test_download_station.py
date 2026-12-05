@@ -271,11 +271,14 @@ async def test_permission_lost_starts_reauth(
 ) -> None:
     """Only a rejected login asks for a new one, a missing permission does not."""
     await _setup(hass, download_entry)
-    mock_api["download_info"].side_effect = SynoPermissionDenied()
+    mock_api["download_info"].side_effect = SynoPermissionDenied(
+        "SYNO.DownloadStation.Info getinfo refused (error code 105)"
+    )
     await _poll(hass)
     assert not hass.config_entries.flow.async_progress()
     assert hass.states.get(f"{PREFIX}tasks").state == STATE_UNAVAILABLE
     assert "lacks the permission for Download Station" in caplog.text
+    assert "getinfo refused (error code 105)" in caplog.text
 
     mock_api["download_info"].side_effect = SynoInvalidAuth("invalid_auth")
     await _poll(hass)

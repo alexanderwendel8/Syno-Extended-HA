@@ -282,7 +282,7 @@ class SynoDownloadCoordinator(SynoGroupCoordinator[SynoDownloadData]):
         except SynoPermissionDenied as err:
             # No new login: the permission has to be granted in DSM.
             raise UpdateFailed(
-                "The account lacks the permission for Download Station"
+                f"The account lacks the permission for Download Station: {err.detail}"
             ) from err
         except SynoInvalidAuth as err:
             raise ConfigEntryAuthFailed(str(err)) from err

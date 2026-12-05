@@ -223,11 +223,12 @@ class SynoPermissionDenied(SynoInvalidAuth):
 
     Error code 105 of a request, or a login for the session of a package
     that DSM denies. A new password does not help: the permission has to be
-    granted in DSM.
+    granted in DSM. ``detail`` names what DSM refused, with the error code.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, detail: str = "") -> None:
         super().__init__("permission_denied")
+        self.detail = detail
 
 
 class SynoResponseError(SynoApiError):
@@ -540,18 +541,32 @@ class SynoApiClient:
 
         ``params`` are sent as body, ``session_params`` (session ID and
         SynoToken) in the URL. Guide, "Making API Requests" and "Parsing API
-        Response".
+        Response". APIs with a CGI of their own (not ``entry.cgi``, e.g.
+        ``DownloadStation/info.cgi``) get everything in the URL of a GET
+        request, the only form their guides show. The login never does: it
+        carries the password.
         """
         api = params["api"]
-        try:
-            async with self._session.post(
-                self._base_url / "webapi" / path,
+        url = self._base_url / "webapi" / path
+        # None = default verification, False = no verification.
+        ssl = None if self._verify_ssl else False
+        if api != API_AUTH and not path.endswith(API_INFO_PATH):
+            request = self._session.get(
+                url,
+                params={**params, **(session_params or {})},
+                timeout=REQUEST_TIMEOUT,
+                ssl=ssl,
+            )
+        else:
+            request = self._session.post(
+                url,
                 data=params,
                 params=session_params,
                 timeout=REQUEST_TIMEOUT,
-                # None = default verification, False = no verification.
-                ssl=None if self._verify_ssl else False,
-            ) as response:
+                ssl=ssl,
+            )
+        try:
+            async with request as response:
                 if response.status != 200:
                     raise SynoApiError(f"{api}: HTTP status {response.status}")
                 payload = await response.json(content_type=None)
@@ -679,7 +694,9 @@ class SynoApiClient:
                 raise SynoOtpRequired(reason) from err
             if reason == "permission_denied" and session:
                 # The account works, it only may not use this package.
-                raise SynoPermissionDenied from err
+                raise SynoPermissionDenied(
+                    f"login for the session {session} refused (error code {err.code})"
+                ) from err
             raise SynoInvalidAuth(reason) from err
         sid = _field(data, "sid", str) if isinstance(data, Mapping) else None
         if not sid:
@@ -749,7 +766,9 @@ class SynoApiClient:
                 )
             except SynoErrorCode as err:
                 if err.code == ERROR_NO_PERMISSION:
-                    raise SynoPermissionDenied from err
+                    raise SynoPermissionDenied(
+                        f"{api} {method} refused (error code {err.code})"
+                    ) from err
                 if err.code not in SESSION_ERRORS or attempt:
                     raise
                 # Session expired or was closed by DSM: log in once more.

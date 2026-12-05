@@ -98,6 +98,14 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
 - Fehlt dem Konto nur die Berechtigung für Download Station oder Virtual Machine Manager,
   fragt Home Assistant nicht mehr nach einer erneuten Anmeldung. Die Entitäten der Gruppe
   werden nicht verfügbar, und der Grund steht im Protokoll.
+- Download Station: Die Abfragen gehen jetzt als GET mit allen Parametern in der Adresse
+  an das NAS, so wie es die „Download Station Web API“ zeigt. Bisher standen die Parameter
+  im Body einer POST-Anfrage; ein echtes NAS lehnte Download Station auch mit eigener
+  Sitzung weiter mit Fehlercode 105 ab. Die Anmeldung bleibt eine POST-Anfrage, damit das
+  Passwort nicht in der Adresse steht.
+- Die Meldung zu einer fehlenden Berechtigung für Download Station nennt jetzt, was das
+  NAS abgelehnt hat (Anmeldung der Sitzung oder API und Methode) und mit welchem
+  Fehlercode.
 
 ### Entwicklung
 
