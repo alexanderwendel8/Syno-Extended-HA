@@ -20,12 +20,12 @@ Custom Integration für Home Assistant, die ein Synology NAS über die
 
 ## Getestete Geräte
 
-Getestet mit einer Vorabversion an einem Gerät:
+Getestet an einem Gerät:
 
 | Umgebung | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.0.1b9 (Vorabversion; im Code gleich 0.1.0) |
+| Syno Extended | 0.1.0 (Abfragen); Schalter, Knöpfe und Aktion mit der im Code gleichen Vorabversion 0.0.1b9 |
 | Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 mit zwei Aufgaben |
 
 Geprüft sind Einrichtung, Systemsensoren, die Entitäten für Virtual Machine Manager,

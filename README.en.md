@@ -20,12 +20,12 @@ Assistant user interface.
 
 ## Tested devices
 
-Tested with a pre-release on one device:
+Tested on one device:
 
 | Environment | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.0.1b9 (pre-release; same code as 0.1.0) |
+| Syno Extended | 0.1.0 (queries); switches, buttons and action with the pre-release 0.0.1b9, which has the same code |
 | Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 with two tasks |
 
 Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on,

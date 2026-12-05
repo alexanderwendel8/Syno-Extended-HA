@@ -7,6 +7,11 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+### Documentation
+
+- README: the tested version is now 0.1.0; switches, buttons and the action were checked
+  with the pre-release 0.0.1b9, which has the same code.
+
 ## 0.1.0
 
 First release: system data of the NAS and the API groups Virtual Machine Manager and
