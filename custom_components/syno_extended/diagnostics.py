@@ -88,6 +88,13 @@ async def async_get_config_entry_diagnostics(
                             for container in containers.data.containers.values()
                         ),
                         "resource_count": len(containers.data.resources),
+                        "project_states": sorted(
+                            project.status
+                            for project in containers.data.projects.values()
+                        ),
+                        "containers_in_projects": len(
+                            containers.data.container_projects
+                        ),
                     }
                 ),
             }

@@ -124,6 +124,16 @@
       },
       "container_memory_usage": {
         "default": "mdi:memory"
+      },
+      "project_status": {
+        "default": "mdi:layers-triple",
+        "state": {
+          "stopped": "mdi:layers-off",
+          "error": "mdi:alert-circle-outline"
+        }
+      },
+      "project_containers": {
+        "default": "mdi:docker"
       }
     },
     "switch": {
@@ -138,6 +148,12 @@
       },
       "container_running": {
         "default": "mdi:docker"
+      },
+      "project_running": {
+        "default": "mdi:layers-triple",
+        "state": {
+          "off": "mdi:layers-off"
+        }
       }
     },
     "button": {

@@ -68,6 +68,7 @@ API_DS_TASK = "SYNO.DownloadStation.Task"
 # these APIs; see docs/synology/container-manager-api.md for what is known.
 API_DOCKER_CONTAINER = "SYNO.Docker.Container"
 API_DOCKER_RESOURCE = "SYNO.Docker.Container.Resource"
+API_DOCKER_PROJECT = "SYNO.Docker.Project"
 
 # "The location of SYNO.API.Info is fixed" (guide, "Making API Requests").
 API_INFO_PATH = "entry.cgi"
@@ -92,6 +93,7 @@ API_VERSIONS = {
     API_DS_TASK: 3,
     API_DOCKER_CONTAINER: 1,
     API_DOCKER_RESOURCE: 1,
+    API_DOCKER_PROJECT: 1,
 }
 # "All Download Station APIs are required to log in with SYNO.API.Auth with
 # session=DownloadStation" (Download Station Web API, chapter 4). A real NAS
@@ -228,6 +230,10 @@ DOCKER_CONTAINER_STATES = (
     "stopped",
 )
 DOCKER_CONTAINER_ACTIONS = ("start", "stop", "restart")
+# States of a project (``status`` of ``SYNO.Docker.Project``, in lower case).
+# No official list: these three were seen, others are likely.
+DOCKER_PROJECT_STATES = ("running", "stopped", "error")
+DOCKER_PROJECT_ACTIONS = ("start", "stop")
 # Start, stop and restart only answer once the container has changed its
 # state, which takes several seconds.
 DOCKER_ACTION_TIMEOUT = aiohttp.ClientTimeout(total=120)
@@ -583,6 +589,8 @@ class SynoContainer:
     image: str | None = None
     # True if the container belongs to a Synology package.
     is_package: bool | None = None
+    # ID of Docker; projects name their containers by it.
+    id: str | None = None
 
     @classmethod
     def from_api(cls, data: Any) -> SynoContainer:
@@ -604,6 +612,42 @@ class SynoContainer:
             status=status,
             image=_field(data, "image", str),
             is_package=_field(data, "is_package", bool),
+            id=_field(data, "id", str),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SynoProject:
+    """A Compose project (``SYNO.Docker.Project``, ``list``).
+
+    Only what the entities need. The Compose file can hold passwords and is
+    never requested.
+    """
+
+    # Actions take the ID.
+    id: str
+    name: str
+    # See DOCKER_PROJECT_STATES.
+    status: str
+    # IDs of the containers of the project.
+    container_ids: tuple[str, ...] = ()
+
+    @classmethod
+    def from_api(cls, data: Any) -> SynoProject:
+        """Create from a value of the response of ``list``."""
+        if not isinstance(data, Mapping):
+            raise SynoResponseError("project is not an object")
+        project_id = _field(data, "id", str)
+        name = _field(data, "name", str)
+        status = _field(data, "status", str)
+        if not project_id or not name or not status:
+            raise SynoResponseError("project without id, name or status")
+        ids = _field(data, "containerIds", list) or []
+        return cls(
+            id=project_id,
+            name=name,
+            status=status.lower(),
+            container_ids=tuple(item for item in ids if isinstance(item, str)),
         )
 
 
@@ -1189,6 +1233,50 @@ class SynoApiClient:
         try:
             await self._async_call(
                 API_DOCKER_CONTAINER, action, timeout=DOCKER_ACTION_TIMEOUT, name=name
+            )
+        except SynoErrorCode as err:
+            raise SynoContainerError(err.code) from err
+
+    async def async_get_projects(self) -> list[SynoProject] | None:
+        """Return the Compose projects, None if the NAS has no projects.
+
+        ``SYNO.Docker.Project``, method ``list``. The response is an object
+        with the project ID as key, not a list. Only Container Manager has
+        this API, the older package "Docker" does not. It is not part of
+        Synology's public API guides (see
+        ``docs/synology/container-manager-api.md``).
+        """
+        if not self._apis:
+            await self._async_discover()
+        if API_DOCKER_PROJECT not in self._apis:
+            return None
+        data = await self._async_call(API_DOCKER_PROJECT, "list")
+        if not isinstance(data, Mapping):
+            raise SynoResponseError(f"{API_DOCKER_PROJECT}: unexpected response")
+        result: list[SynoProject] = []
+        for entry in data.values():
+            try:
+                result.append(SynoProject.from_api(entry))
+            except SynoResponseError as err:
+                _LOGGER.debug("%s: entry skipped: %s", API_DOCKER_PROJECT, err)
+        return result
+
+    async def async_project_action(self, project_id: str, action: str) -> None:
+        """Start or stop a Compose project.
+
+        ``SYNO.Docker.Project``, methods ``start`` and ``stop``, parameter
+        ``id``. Like the actions of a container they can take a while, hence
+        the long time limit. This API is not part of Synology's public API
+        guides (see ``docs/synology/container-manager-api.md``).
+        """
+        if action not in DOCKER_PROJECT_ACTIONS:
+            raise ValueError(f"unknown action {action}")
+        try:
+            await self._async_call(
+                API_DOCKER_PROJECT,
+                action,
+                timeout=DOCKER_ACTION_TIMEOUT,
+                id=project_id,
             )
         except SynoErrorCode as err:
             raise SynoContainerError(err.code) from err

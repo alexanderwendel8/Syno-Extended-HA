@@ -17,9 +17,10 @@ Assistant user interface.
 - **Virtual Machine Manager** (selectable): every virtual machine as a device with status,
   a switch to power it on and off, the button *Force power off* and the select
   *Autostart*, plus hosts and storages of the cluster with their usage
-- **Container Manager** (selectable, **not yet checked on any NAS**): every container as a
+- **Container Manager** (selectable): every container as a
   device with status, CPU and memory usage, a switch to start and stop it and the button
-  *Restart*
+  *Restart*; Compose projects as a device with status and switch
+  (**projects not yet checked on any NAS**)
 
 ## Tested devices
 
@@ -28,17 +29,19 @@ Tested on one device:
 | Environment | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.1.0 (queries); switches, buttons and action with the pre-release 0.0.1b9, which has the same code |
-| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 with two tasks |
+| Syno Extended | 0.1.0 (queries); switches, buttons and action with the pre-release 0.0.1b9, which has the same code; Container Manager with the pre-release 0.2.0b1 |
+| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 with two tasks, Container Manager with one container |
 
 Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on,
 *Force power off* and the *Autostart* select (Off, Last state), plus, for Download Station,
 the queries, the *schedule* switch, the action *Add download* with an HTTPS address, the
 buttons *pause all* and *resume all* and the counting of up to two tasks (waiting, paused,
-downloading, finished).
+downloading, finished), and, for Container Manager, the queries of one container, the
+*Running* switch (stop and start) and the *Restart* button.
 Not checked are 2-factor authentication and, for Download Station, the states "seeding"
-and "error" and address types other than HTTPS. The API group Container Manager has not
-been checked on any NAS yet.
+and "error" and address types other than HTTPS, and, for Container Manager, states
+other than "Running" and "Exited", several containers, rejected actions, an account
+without administrator rights and the projects.
 
 ## Requirements
 
@@ -81,7 +84,7 @@ appears with *Reconfigure*, pre-filled with the previous choice.
 
 | API group | Package | State |
 |---|---|---|
-| Container Manager | Container Manager (formerly Docker) | entities see [Container Manager](#container-manager); not yet checked on any NAS |
+| Container Manager | Container Manager (formerly Docker) | entities see [Container Manager](#container-manager) |
 | Download Station | Download Station | entities see [Download Station](#download-station) |
 | Virtual Machine Manager | Virtual Machine Manager | entities see [Virtual Machine Manager](#virtual-machine-manager) |
 
@@ -160,8 +163,8 @@ with the error code, for example not enough memory on the host.
 
 ### Container Manager
 
-Only with the API group *Container Manager* turned on. **This group has not been checked
-on any NAS yet.** Synology has published no API documentation for Container Manager; the
+Only with the API group *Container Manager* turned on. **Queries, switch and button are
+checked on a DS718+ with one container (see "Tested devices").** Synology has published no API documentation for Container Manager; the
 integration uses the interface the DSM user interface itself uses
 (`SYNO.Docker.Container`, see
 [`docs/synology/container-manager-api.md`](docs/synology/container-manager-api.md)). It
@@ -177,14 +180,28 @@ integration does not read environment variables, commands or labels of the conta
 | Entity | Type | Note |
 |---|---|---|
 | Status | Sensor | Running, Exited, Restarting, Paused, Created, Dead or Stopped |
-| CPU usage | Sensor | in %; unknown while the container is not running |
-| Memory used | Sensor | shown in MiB; unknown while the container is not running |
-| Memory usage | Sensor | in %; unknown while the container is not running |
+| CPU usage | Sensor | in %; 0 while the container is not running |
+| Memory used | Sensor | shown in MiB; 0 while the container is not running |
+| Memory usage | Sensor | in %; 0 while the container is not running |
 | Image | Sensor (diagnostic) | e.g. `pihole/pihole:latest` |
 | Running | Switch | starts and stops the container |
 | Restart | Button | restarts the container |
 
-New containers show up by themselves with the next update. If a container is deleted or
+#### Projects
+
+**Not yet checked on any NAS.** If the NAS offers the interface for Compose projects
+(`SYNO.Docker.Project`; the older package "Docker" does not have it), every project is a
+device of its own below the NAS. The containers of a project then hang below the project
+instead of directly below the NAS. The integration does not request the Compose file.
+
+| Entity | Type | Note |
+|---|---|---|
+| Status | Sensor | Running, Stopped or Error; other states show as unknown |
+| Containers | Sensor (diagnostic) | number of containers of the project |
+| Running | Switch | starts and stops the project; off with "Error" |
+
+New containers and projects show up by themselves with the next update. A deleted
+project loses its device; its containers then hang below the NAS again. If a container is deleted or
 renamed, its device disappears with all entities; a new device is created under the new
 name. Starting, stopping and restarting take as long as the container needs for it (up
 to two minutes). If Container Manager rejects an action, Home Assistant shows the error
@@ -268,7 +285,7 @@ the data regularly. Adjustable under *⋮ → Options*:
 
 | Option | Default | Note |
 |---|---|---|
-| Update interval | 60 s | min. 30 s; also applies to Virtual Machine Manager (three requests per update) and Container Manager (two requests per update) |
+| Update interval | 60 s | min. 30 s; also applies to Virtual Machine Manager (three requests per update) and Container Manager (two to three requests per update) |
 
 The connection follows Synology's "DSM Login Web API Guide": the integration
 first asks where the required APIs live and which versions the NAS supports

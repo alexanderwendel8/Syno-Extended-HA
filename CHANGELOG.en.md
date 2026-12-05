@@ -9,7 +9,7 @@ All notable changes to this integration. New entries first go under
 
 ### New
 
-- API group **Container Manager** (selectable, **not yet checked on any NAS**): every
+- API group **Container Manager** (selectable, **checked on a DS718+ with one container**): every
   container is a device below the NAS with the sensors Status, CPU usage, Memory used,
   Memory usage and Image, the switch *Running* (start and stop) and the button *Restart*.
   There is no official API documentation for Container Manager; the integration uses
@@ -17,9 +17,16 @@ All notable changes to this integration. New entries first go under
   The DSM account presumably has to be an administrator. Environment variables, commands
   and labels of the containers are not read; the diagnostics only contain states and
   counts.
+- Container Manager: **Compose projects** (not yet checked on any NAS). If the NAS offers
+  `SYNO.Docker.Project`, every project is a device with the sensors Status and Containers
+  and the switch *Running*; the containers of a project hang below the project. The
+  Compose file is not requested.
 
 ### Documentation
 
+- Container Manager: the README and `docs/synology/container-manager-api.md` name what is
+  checked on a real NAS (queries, stop, start, restart); the load of a stopped container
+  is 0, not unknown.
 - README: the tested version is now 0.1.0; switches, buttons and the action were checked
   with the pre-release 0.0.1b9, which has the same code.
 

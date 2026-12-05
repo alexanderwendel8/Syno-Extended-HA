@@ -24,12 +24,14 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import SynoExtendedConfigEntry
 from .api import (
     DOCKER_CONTAINER_STATES,
+    DOCKER_PROJECT_STATES,
     DS_TASK_STATES,
     VMM_GUEST_STATES,
     VMM_HOST_STATES,
     VMM_STORAGE_STATES,
     SynoContainer,
     SynoContainerResource,
+    SynoProject,
     SynoSystemInfo,
     SynoVmGuest,
     SynoVmHost,
@@ -39,6 +41,7 @@ from .coordinator import SynoDownloadData
 from .entity import (
     SynoContainerEntity,
     SynoDownloadEntity,
+    SynoProjectEntity,
     SynoSystemEntity,
     SynoVmEntity,
     SynoVmmObjectEntity,
@@ -419,6 +422,30 @@ CONTAINER_SENSORS: tuple[SynoContainerSensorDescription, ...] = (
 )
 
 
+@dataclass(frozen=True, kw_only=True)
+class SynoProjectSensorDescription(SensorEntityDescription):
+    """Describes a sensor of a Compose project."""
+
+    value_fn: Callable[[SynoProject], int | str | None]
+
+
+PROJECT_SENSORS: tuple[SynoProjectSensorDescription, ...] = (
+    SynoProjectSensorDescription(
+        key="status",
+        translation_key="project_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(DOCKER_PROJECT_STATES),
+        value_fn=lambda project: project.status,
+    ),
+    SynoProjectSensorDescription(
+        key="containers",
+        translation_key="project_containers",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda project: len(project.container_ids),
+    ),
+)
+
+
 def _enum_value[T: (float, str, None)](
     description: SensorEntityDescription, value: T
 ) -> T | None:
@@ -456,6 +483,19 @@ async def async_setup_entry(
                         containers, containers.data.containers[name], description
                     )
                     for description in CONTAINER_SENSORS
+                ),
+            )
+        )
+        entry.async_on_unload(
+            async_add_object_entities(
+                containers,
+                async_add_entities,
+                lambda data: data.projects,
+                lambda project_id: (
+                    SynoProjectSensor(
+                        containers, containers.data.projects[project_id], description
+                    )
+                    for description in PROJECT_SENSORS
                 ),
             )
         )
@@ -568,3 +608,17 @@ class SynoContainerSensor(SynoContainerEntity, SensorEntity):
                 container, self.coordinator.data.resources.get(container.name)
             ),
         )
+
+
+class SynoProjectSensor(SynoProjectEntity, SensorEntity):
+    """A sensor of a Compose project."""
+
+    entity_description: SynoProjectSensorDescription
+
+    @property
+    def native_value(self) -> int | str | None:
+        """Return the value from the latest update."""
+        if (project := self.project) is None:
+            return None
+        description = self.entity_description
+        return _enum_value(description, description.value_fn(project))

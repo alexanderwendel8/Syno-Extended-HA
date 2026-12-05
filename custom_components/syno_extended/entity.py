@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Iterable
-import inspect
 from typing import Any
 
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo, DeviceRegistry
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -20,14 +19,16 @@ from .api import (
     SynoContainer,
     SynoContainerError,
     SynoDownloadTaskError,
+    SynoProject,
     SynoSystemInfo,
     SynoVmGuest,
     SynoVmHost,
     SynoVmmError,
     SynoVmStorage,
 )
-from .const import DOMAIN
+from .const import DOMAIN, MANUFACTURER
 from .coordinator import (
+    SUPPORTS_VIA_DEVICE_ID,
     SynoContainerCoordinator,
     SynoContainerData,
     SynoDownloadCoordinator,
@@ -35,19 +36,12 @@ from .coordinator import (
     SynoVmmCoordinator,
     SynoVmmData,
     container_device_identifier,
+    project_device_identifier,
     vm_device_identifier,
 )
 
-MANUFACTURER = "Synology"
 VM_MODEL = "Virtual machine"
 CONTAINER_MODEL = "Container"
-
-# Home Assistant 2026.8+ links child devices by the parent's registry ID
-# (`via_device_id`); `via_device` (parent identifier) is deprecated there and
-# removed in 2027.8. Older versions only know `via_device`.
-SUPPORTS_VIA_DEVICE_ID = (
-    "via_device_id" in inspect.signature(DeviceRegistry.async_get_or_create).parameters
-)
 
 
 def nas_device_attributes(info: SynoSystemInfo, name: str) -> dict[str, Any]:
@@ -87,9 +81,7 @@ class SynoSystemEntity(CoordinatorEntity[SynoSystemCoordinator]):
         self._attr_device_info = nas_device_info(info, coordinator.config_entry.title)
 
 
-def _via_nas(
-    coordinator: SynoVmmCoordinator | SynoContainerCoordinator,
-) -> dict[str, Any]:
+def _via_nas(coordinator: SynoVmmCoordinator) -> dict[str, Any]:
     """Return the link of a child device to the NAS device."""
     if SUPPORTS_VIA_DEVICE_ID:
         return {"via_device_id": coordinator.nas_device_id}
@@ -312,12 +304,24 @@ class SynoContainerEntity(CoordinatorEntity[SynoContainerCoordinator]):
         self._attr_unique_id = (
             f"{coordinator.serial}_container_{container.name}_{description.key}"
         )
+        # Below its project if it has one, else below the NAS.
+        project_id = coordinator.data.container_projects.get(self._name)
+        if SUPPORTS_VIA_DEVICE_ID:
+            via: dict[str, Any] = {
+                "via_device_id": coordinator.parent_device_id(self._name)
+            }
+        elif project_id:
+            via = {
+                "via_device": project_device_identifier(coordinator.serial, project_id)
+            }
+        else:
+            via = coordinator.via_nas()
         self._attr_device_info = DeviceInfo(
             identifiers={container_device_identifier(coordinator.serial, self._name)},
             name=container.name,
             manufacturer=MANUFACTURER,
             model=CONTAINER_MODEL,
-            **_via_nas(coordinator),
+            **via,
         )
 
     @property
@@ -332,22 +336,84 @@ class SynoContainerEntity(CoordinatorEntity[SynoContainerCoordinator]):
 
     async def _async_container_action(self, action: str) -> None:
         """Run an action of the container and fetch its new state."""
-        try:
-            await self.coordinator.client.async_container_action(self._name, action)
-        except SynoContainerError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key=(
-                    "container_start_failed"
-                    if err.code == DOCKER_ERROR_START_FAILED
-                    else "container_refused"
-                ),
-                translation_placeholders={"name": self._name, "code": str(err.code)},
-            ) from err
-        except SynoApiError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="container_request_failed",
-                translation_placeholders={"name": self._name},
-            ) from err
-        await self.coordinator.async_refresh_after_change()
+        await _async_docker_action(
+            self.coordinator,
+            self.coordinator.client.async_container_action(self._name, action),
+            "container",
+            self._name,
+        )
+
+
+async def _async_docker_action(
+    coordinator: SynoContainerCoordinator,
+    request: Awaitable[None],
+    kind: str,
+    name: str,
+) -> None:
+    """Await an action of Container Manager and fetch the new state.
+
+    ``kind`` is ``container`` or ``project`` and selects the error messages.
+    """
+    try:
+        await request
+    except SynoContainerError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key=(
+                "container_start_failed"
+                if kind == "container" and err.code == DOCKER_ERROR_START_FAILED
+                else f"{kind}_refused"
+            ),
+            translation_placeholders={"name": name, "code": str(err.code)},
+        ) from err
+    except SynoApiError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key=f"{kind}_request_failed",
+            translation_placeholders={"name": name},
+        ) from err
+    await coordinator.async_refresh_after_change()
+
+
+class SynoProjectEntity(CoordinatorEntity[SynoContainerCoordinator]):
+    """Entity of a Compose project; each project is a device of its own."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: SynoContainerCoordinator,
+        project: SynoProject,
+        description: EntityDescription,
+    ) -> None:
+        """Initialize the entity."""
+        super().__init__(coordinator)
+        self.entity_description = description
+        self._project_id = project.id
+        self._name = project.name
+        self._attr_unique_id = (
+            f"{coordinator.serial}_project_{project.id}_{description.key}"
+        )
+        # The coordinator registered the device; this only refers to it.
+        self._attr_device_info = DeviceInfo(
+            identifiers={project_device_identifier(coordinator.serial, project.id)}
+        )
+
+    @property
+    def project(self) -> SynoProject | None:
+        """Return the project, None if it is no longer reported."""
+        return self.coordinator.data.projects.get(self._project_id)
+
+    @property
+    def available(self) -> bool:
+        """Return whether the last update worked and listed the project."""
+        return super().available and self.project is not None
+
+    async def _async_project_action(self, action: str) -> None:
+        """Run an action of the project and fetch its new state."""
+        await _async_docker_action(
+            self.coordinator,
+            self.coordinator.client.async_project_action(self._project_id, action),
+            "project",
+            self._name,
+        )

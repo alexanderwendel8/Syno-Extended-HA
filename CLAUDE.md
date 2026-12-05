@@ -53,7 +53,10 @@
   Container Manager (`SYNO.Docker.*`) ist nicht offiziell dokumentiert; Grundlage ist
   `docs/synology/container-manager-api.md`, dort neue Erkenntnisse vom echten NAS
   nachtragen. `SynoContainerCoordinator`, Geräte je Container (Kennung ist der Name,
-  `SynoContainerEntity`), Zustände in `api.py` (`DOCKER_*`). Umgebungsvariablen, Befehle,
+  `SynoContainerEntity`), Zustände in `api.py` (`DOCKER_*`). Compose-Projekte
+  (`SYNO.Docker.Project`, nur wenn das NAS die API meldet) sind Geräte mit der Projekt-ID
+  als Kennung (`SynoProjectEntity`); der Koordinator legt sie selbst an, weil die Container
+  eines Projekts darunter hängen. Umgebungsvariablen, Befehle,
   Labels und Compose-Inhalte von Containern weder speichern noch loggen noch in
   Diagnosedaten ausgeben; Diagnosedaten nennen auch keine Namen und Images.
   Neue Gruppe: Schlüssel und Erkennungs-API in `const.py`, Name unter `selector.api_groups`

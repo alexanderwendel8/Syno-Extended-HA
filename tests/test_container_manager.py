@@ -30,7 +30,7 @@ from custom_components.syno_extended.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 
-from .conftest import CONTAINER_RUNNING, CONTAINER_STOPPED, SERIAL
+from .conftest import CONTAINER_RUNNING, CONTAINER_STOPPED, PROJECT, SERIAL
 
 STATUS = "sensor.pihole_status"
 RUNNING = "switch.pihole_running"
@@ -121,6 +121,8 @@ async def test_containers(
         "last_update_success": True,
         "container_states": ["exited", "running"],
         "resource_count": 1,
+        "project_states": [],
+        "containers_in_projects": 0,
     }
     assert "pihole" not in str(diagnostics["container_coordinator"])
 
@@ -280,3 +282,125 @@ async def test_setup_without_container_data(
     mock_api["containers"].side_effect = None
     await _poll(hass)
     assert hass.states.get(STATUS).state == "running"
+
+
+def _devices(hass: HomeAssistant, entry: MockConfigEntry) -> dict[str, dr.DeviceEntry]:
+    """Return the devices of the entry by name."""
+    return {
+        device.name: device
+        for device in dr.async_entries_for_config_entry(
+            dr.async_get(hass), entry.entry_id
+        )
+    }
+
+
+async def test_projects(
+    hass: HomeAssistant,
+    container_entry: MockConfigEntry,
+    mock_api: dict[str, AsyncMock],
+) -> None:
+    """A project is a device below the NAS; its containers hang below it."""
+    mock_api["projects"].return_value = [PROJECT]
+    await _setup(hass, container_entry)
+
+    devices = _devices(hass, container_entry)
+    project = devices["dns"]
+    assert project.model == "Project"
+    assert project.manufacturer == "Synology"
+    assert next(iter(project.identifiers))[1] == f"{SERIAL}_project_project-1"
+    assert project.via_device_id == devices["DS920+"].id
+    assert devices["pihole"].via_device_id == project.id
+    assert devices["db"].via_device_id == devices["DS920+"].id
+
+    assert hass.states.get("sensor.dns_status").state == "running"
+    assert hass.states.get("sensor.dns_containers").state == "1"
+    assert hass.states.get("switch.dns_running").state == STATE_ON
+
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": "switch.dns_running"}, blocking=True
+    )
+    mock_api["project_action"].assert_awaited_with("project-1", "stop")
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": "switch.dns_running"}, blocking=True
+    )
+    mock_api["project_action"].assert_awaited_with("project-1", "start")
+
+    # Diagnostics hold states and counts, no names.
+    diagnostics = await async_get_config_entry_diagnostics(hass, container_entry)
+    assert diagnostics["container_coordinator"]["project_states"] == ["running"]
+    assert diagnostics["container_coordinator"]["containers_in_projects"] == 1
+    assert "dns" not in str(diagnostics["container_coordinator"])
+
+
+@pytest.mark.parametrize(
+    ("error", "key", "placeholders"),
+    [
+        # The start code of containers has no meaning for projects.
+        (SynoContainerError(1301), "project_refused", {"name": "dns", "code": "1301"}),
+        (SynoApiError("offline"), "project_request_failed", {"name": "dns"}),
+    ],
+)
+async def test_project_action_errors(
+    hass: HomeAssistant,
+    container_entry: MockConfigEntry,
+    mock_api: dict[str, AsyncMock],
+    error: Exception,
+    key: str,
+    placeholders: dict[str, str],
+) -> None:
+    """A failed action of a project is reported with a translated message."""
+    mock_api["projects"].return_value = [PROJECT]
+    await _setup(hass, container_entry)
+    mock_api["project_action"].side_effect = error
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(
+            "switch", "turn_on", {"entity_id": "switch.dns_running"}, blocking=True
+        )
+    assert err.value.translation_key == key
+    assert err.value.translation_placeholders == placeholders
+
+
+async def test_projects_come_and_go(
+    hass: HomeAssistant,
+    container_entry: MockConfigEntry,
+    mock_api: dict[str, AsyncMock],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Projects appear, change, survive a refused request and disappear."""
+    await _setup(hass, container_entry)
+    assert "dns" not in _devices(hass, container_entry)
+
+    # A project appears: the container that was below the NAS moves below it.
+    mock_api["projects"].return_value = [replace(PROJECT, status="error")]
+    await _poll(hass)
+    devices = _devices(hass, container_entry)
+    assert devices["pihole"].via_device_id == devices["dns"].id
+    assert hass.states.get("sensor.dns_status").state == "error"
+    assert hass.states.get("switch.dns_running").state == STATE_OFF
+
+    # Renamed, with a state the integration does not know and a short ID.
+    mock_api["projects"].return_value = [
+        replace(PROJECT, name="resolver", status="building", container_ids=("aaaa",))
+    ]
+    await _poll(hass)
+    devices = _devices(hass, container_entry)
+    assert "dns" not in devices
+    assert devices["pihole"].via_device_id == devices["resolver"].id
+    assert hass.states.get("sensor.dns_status").state == STATE_UNKNOWN
+
+    # A refused request keeps the last known projects; logged once.
+    mock_api["projects"].side_effect = SynoApiError("busy")
+    await _poll(hass)
+    await _poll(hass)
+    assert "resolver" in _devices(hass, container_entry)
+    assert hass.states.get("sensor.dns_status").state == STATE_UNKNOWN
+    assert caplog.text.count("Container Manager: projects failed") == 1
+
+    # The project is deleted: its device goes, the container returns to the NAS.
+    mock_api["projects"].side_effect = None
+    mock_api["projects"].return_value = []
+    await _poll(hass)
+    devices = _devices(hass, container_entry)
+    assert "resolver" not in devices
+    assert devices["pihole"].via_device_id == devices["DS920+"].id
+    assert hass.states.get("sensor.dns_status") is None

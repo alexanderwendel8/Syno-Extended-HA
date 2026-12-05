@@ -102,7 +102,8 @@ Ein direkter Aufruf ohne installiertes Paket liefert Fehlercode 102.
   Listen und Objekte als JSON.
 - **Sitzung:** Kein eigener Sitzungsname nötig. Ein Client sendet nur `_sid`, ein anderer
   zusätzlich den SynoToken als Header `X-SYNO-TOKEN`. Ob die Konvention der Integration
-  (`_sid` und `SynoToken` in der URL, Parameter im Body) hier funktioniert, ist ungeprüft.
+  (`_sid` und `SynoToken` in der URL, Parameter im Body) funktioniert an einer DS718+
+  mit DSM 7.4.1 (geprüft mit `list`, `get`, `start`, `stop` und `restart`).
 - **2FA:** nichts Besonderes, der übliche Weg über die Geräte-ID.
 - **Berechtigung:** Das DSM-Konto muss in der Gruppe der Administratoren sein; Container
   Manager kennt keine feineren Rechte (README von `terraform-provider-synology`). Ein
@@ -176,7 +177,8 @@ Image-Namen können ebenfalls persönlich sein.
 | `get` | keine | `resources`: Liste aus `name`, `cpu`, `memory`, `memoryPercent` | B |
 
 `memory` steht in Bytes, `memoryPercent` in Prozent. Die Einheit von `cpu` ist nicht
-belegt (vermutlich Prozent). Gestoppte Container erscheinen mit Nullwerten. Für Sensoren
+belegt (vermutlich Prozent; an einer DS718+ kurz nach einem Neustart 0,75, im Leerlauf 0).
+Gestoppte Container erscheinen mit Nullwerten (an der DS718+ bestätigt). Für Sensoren
 ist das die einfachste Quelle: ein Aufruf für alle Container.
 
 `stats` von `SYNO.Docker.Container` liefert mehr (auch Netzwerkverkehr), aber die
@@ -352,3 +354,19 @@ Nur ein Test an einem NAS mit Container Manager kann sie beantworten:
 10. Wie lange blockieren Start und Stopp, und bricht ein Zeitlimit des Clients die Aktion
     ab?
 11. Welche APIs hat das Paket „Docker“ unter DSM 7.0 und 7.1?
+
+## 11. Am echten NAS geprüft
+
+DS718+ mit DSM 7.4.1-90080 Update 2 und einem Container, über die Integration
+(Vorabversion 0.2.0b1):
+
+- `SYNO.API.Info` meldet `SYNO.Docker.Container` und `SYNO.Docker.Container.Resource`; die
+  Konvention der Integration für Anfragen funktioniert (Frage 4).
+- `list` liefert Name, Image und den Zustand `running` bzw. nach dem Stoppen `exited`.
+- `get` von `Container.Resource` liefert `memory` in Bytes und `memoryPercent` in Prozent,
+  beides zueinander passend; ein gestoppter Container hat überall 0.
+- `stop`, `start` und `restart` mit dem Parameter `name` funktionieren und antworten
+  innerhalb weniger Sekunden.
+
+Offen bleiben alle übrigen Fragen aus Abschnitt 10, auch die Berechtigung: Ob das
+verwendete Konto Administrator ist, wurde nicht festgehalten.

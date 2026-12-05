@@ -9,7 +9,7 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ### Neu
 
-- API-Gruppe **Container Manager** (wählbar, **noch an keinem NAS geprüft**): jeder
+- API-Gruppe **Container Manager** (wählbar, **an einer DS718+ mit einem Container geprüft**): jeder
   Container ist ein Gerät unterhalb des NAS mit den Sensoren Status, CPU-Auslastung,
   Belegter Arbeitsspeicher, Arbeitsspeicherauslastung und Image, dem Schalter *Gestartet*
   (Starten und Stoppen) und dem Knopf *Neu starten*. Für Container Manager gibt es keine
@@ -17,9 +17,16 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
   `SYNO.Docker.Container.Resource` wie die Oberfläche von DSM. Das DSM-Konto muss
   voraussichtlich Administrator sein. Umgebungsvariablen, Befehle und Labels der Container
   werden nicht ausgelesen; die Diagnosedaten enthalten nur Zustände und Anzahlen.
+- Container Manager: **Compose-Projekte** (noch an keinem NAS geprüft). Meldet das NAS
+  `SYNO.Docker.Project`, ist jedes Projekt ein Gerät mit den Sensoren Status und Container
+  und dem Schalter *Gestartet*; die Container eines Projekts hängen unter dem Projekt. Die
+  Compose-Datei wird nicht abgerufen.
 
 ### Dokumentation
 
+- Container Manager: README und `docs/synology/container-manager-api.md` nennen, was am
+  echten NAS geprüft ist (Abfragen, Stoppen, Starten, Neustarten); die Auslastung eines
+  gestoppten Containers ist 0, nicht unbekannt.
 - README: Als getestete Version steht jetzt 0.1.0; Schalter, Knöpfe und Aktion wurden mit
   der im Code gleichen Vorabversion 0.0.1b9 geprüft.
 
