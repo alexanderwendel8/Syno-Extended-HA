@@ -25,14 +25,16 @@ Getestet mit einer Vorabversion an einem Gerät:
 | Umgebung | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.0.1b8 (Vorabversion) |
-| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 ohne Aufgaben |
+| Syno Extended | 0.0.1b9 (Vorabversion) |
+| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 mit einer Aufgabe |
 
 Geprüft sind Einrichtung, Systemsensoren, die Entitäten für Virtual Machine Manager,
 Einschalten, *Ausschalten erzwingen* und die Auswahl *Autostart* (Aus, Letzter Zustand),
-dazu von Download Station die Abfragen und der Schalter *Zeitplan*.
-Nicht geprüft sind 2-Faktor-Authentifizierung sowie von Download Station die Zählung
-vorhandener Aufgaben und die Knöpfe *alle pausieren* und *alle fortsetzen*.
+dazu von Download Station die Abfragen, der Schalter *Zeitplan*, die Aktion
+*Download hinzufügen* mit einer HTTPS-Adresse, die Knöpfe *alle pausieren* und
+*alle fortsetzen* sowie die Zählung einer Aufgabe (wartend, pausiert, lädt, abgeschlossen).
+Nicht geprüft sind 2-Faktor-Authentifizierung sowie von Download Station mehrere Aufgaben
+zugleich, die Zustände „Seeding“ und „Fehler“ und andere Adressarten als HTTPS.
 
 ## Voraussetzungen
 
@@ -155,9 +157,9 @@ mit dem Fehlercode an, zum Beispiel zu wenig Arbeitsspeicher auf dem Host.
 ### Download Station
 
 Nur mit eingeschalteter API-Gruppe *Download Station*. Grundlage ist die offizielle
-„Download Station Web API“ von Synology. **Abfragen und der Schalter
-*Zeitplan* sind an einer DS718+ ohne Aufgaben geprüft; die Zählung vorhandener Aufgaben
-und die Knöpfe bisher nur mit automatischen Tests.**
+„Download Station Web API“ von Synology. **Abfragen, der Schalter
+*Zeitplan*, beide Knöpfe und die Zählung sind an einer DS718+ mit einer Aufgabe geprüft
+(siehe „Getestete Geräte“).**
 
 **Voraussetzung:** Das DSM-Konto braucht die Anwendungsberechtigung für Download Station
 (DSM: *Systemsteuerung → Benutzer und Gruppe → Konto bearbeiten → Anwendungen*). Fehlt
@@ -188,12 +190,15 @@ Anzahl und den Fehlercode an.
 #### Aktion „Download hinzufügen“
 
 Die Aktion `syno_extended.add_download` legt in Download Station neue Aufgaben an.
-**Bisher nur mit automatischen Tests geprüft, noch nicht an einem echten NAS.**
+**An einer DS718+ mit einer HTTPS-Adresse und Zielordner geprüft.** Download Station sollte
+in DSM einmal geöffnet und eingerichtet sein; im Test blieb die erste Aufgabe vorher auf
+„wartend“ stehen. Ohne Feld `destination` braucht Download Station ein Standardziel in
+seinen Einstellungen, sonst lehnt es mit Fehlercode 406 ab.
 
 | Feld | Pflicht | Hinweis |
 |---|---|---|
 | `url` | ja | HTTP-, FTP-, Magnet- oder ED2K-Link oder der Pfad einer Datei in einem freigegebenen Ordner; mehrere Adressen durch Kommas getrennt |
-| `destination` | nein | Zielordner, beginnend mit einem freigegebenen Ordner, z. B. `downloads/filme`; leer: der Standardordner von Download Station |
+| `destination` | nein | Zielordner, beginnend mit dem Namen eines freigegebenen Ordners, ohne Volume, z. B. `downloads/filme` (nicht `/volume1/downloads/filme`); leer: der Standardordner von Download Station |
 | `config_entry_id` | nein | das NAS; nur nötig bei mehr als einem NAS mit Download Station |
 
 ```yaml
