@@ -26,15 +26,16 @@ Getestet mit einer Vorabversion an einem Gerät:
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
 | Syno Extended | 0.0.1b9 (Vorabversion) |
-| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 mit einer Aufgabe |
+| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 mit zwei Aufgaben |
 
 Geprüft sind Einrichtung, Systemsensoren, die Entitäten für Virtual Machine Manager,
 Einschalten, *Ausschalten erzwingen* und die Auswahl *Autostart* (Aus, Letzter Zustand),
 dazu von Download Station die Abfragen, der Schalter *Zeitplan*, die Aktion
 *Download hinzufügen* mit einer HTTPS-Adresse, die Knöpfe *alle pausieren* und
-*alle fortsetzen* sowie die Zählung einer Aufgabe (wartend, pausiert, lädt, abgeschlossen).
-Nicht geprüft sind 2-Faktor-Authentifizierung sowie von Download Station mehrere Aufgaben
-zugleich, die Zustände „Seeding“ und „Fehler“ und andere Adressarten als HTTPS.
+*alle fortsetzen* sowie die Zählung von bis zu zwei Aufgaben (wartend, pausiert, lädt,
+abgeschlossen).
+Nicht geprüft sind 2-Faktor-Authentifizierung sowie von Download Station die Zustände
+„Seeding“ und „Fehler“ und andere Adressarten als HTTPS.
 
 ## Voraussetzungen
 
@@ -158,7 +159,7 @@ mit dem Fehlercode an, zum Beispiel zu wenig Arbeitsspeicher auf dem Host.
 
 Nur mit eingeschalteter API-Gruppe *Download Station*. Grundlage ist die offizielle
 „Download Station Web API“ von Synology. **Abfragen, der Schalter
-*Zeitplan*, beide Knöpfe und die Zählung sind an einer DS718+ mit einer Aufgabe geprüft
+*Zeitplan*, beide Knöpfe und die Zählung sind an einer DS718+ mit zwei Aufgaben geprüft
 (siehe „Getestete Geräte“).**
 
 **Voraussetzung:** Das DSM-Konto braucht die Anwendungsberechtigung für Download Station

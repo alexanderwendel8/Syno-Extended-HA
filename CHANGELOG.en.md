@@ -48,7 +48,7 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
   paused, finished, seeding, with error) and **version**, the buttons **pause all** and
   **resume all** and the switch **schedule** (only with an account that may manage
   Download Station). Titles, addresses and owners of the tasks are not read. **The queries, the switch,
-  both buttons and the counting are checked on a DS718+ with one task.**
+  both buttons and the counting are checked on a DS718+ with two tasks.**
 - Download Station: the action `syno_extended.add_download` creates new tasks from an
   address (HTTP, FTP, magnet, ED2K or file path), optionally with a destination folder.
   The address is only passed on to the NAS and neither stored nor logged. For this the

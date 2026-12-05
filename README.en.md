@@ -26,15 +26,15 @@ Tested with a pre-release on one device:
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
 | Syno Extended | 0.0.1b9 (pre-release) |
-| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 with one task |
+| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 with two tasks |
 
 Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on,
 *Force power off* and the *Autostart* select (Off, Last state), plus, for Download Station,
 the queries, the *schedule* switch, the action *Add download* with an HTTPS address, the
-buttons *pause all* and *resume all* and the counting of one task (waiting, paused,
+buttons *pause all* and *resume all* and the counting of up to two tasks (waiting, paused,
 downloading, finished).
-Not checked are 2-factor authentication and, for Download Station, several tasks at
-once, the states "seeding" and "error" and address types other than HTTPS.
+Not checked are 2-factor authentication and, for Download Station, the states "seeding"
+and "error" and address types other than HTTPS.
 
 ## Requirements
 
@@ -157,7 +157,7 @@ with the error code, for example not enough memory on the host.
 
 Only with the API group *Download Station* turned on. It is based on Synology's official
 "Download Station Web API". **The queries, the
-*schedule* switch, both buttons and the counting are checked on a DS718+ with one task
+*schedule* switch, both buttons and the counting are checked on a DS718+ with two tasks
 (see "Tested devices").**
 
 **Requirement:** The DSM account needs the application privilege for Download Station
