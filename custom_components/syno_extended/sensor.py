@@ -14,6 +14,7 @@ from homeassistant.components.sensor import (
 from homeassistant.const import (
     PERCENTAGE,
     EntityCategory,
+    UnitOfDataRate,
     UnitOfInformation,
     UnitOfTemperature,
 )
@@ -22,6 +23,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import SynoExtendedConfigEntry
 from .api import (
+    DS_TASK_STATES,
     VMM_GUEST_STATES,
     VMM_HOST_STATES,
     VMM_STORAGE_STATES,
@@ -30,7 +32,9 @@ from .api import (
     SynoVmHost,
     SynoVmStorage,
 )
+from .coordinator import SynoDownloadData
 from .entity import (
+    SynoDownloadEntity,
     SynoSystemEntity,
     SynoVmEntity,
     SynoVmmObjectEntity,
@@ -279,6 +283,81 @@ VMM_STORAGE_SENSORS: tuple[SynoVmStorageSensorDescription, ...] = (
 )
 
 
+def _task_count(data: SynoDownloadData, *states: str) -> int:
+    """Return the number of download tasks in one of the states."""
+    return sum(task.status in states for task in data.tasks)
+
+
+@dataclass(frozen=True, kw_only=True)
+class SynoDownloadSensorDescription(SensorEntityDescription):
+    """Describes a sensor of Download Station."""
+
+    value_fn: Callable[[SynoDownloadData], int | str | None]
+
+
+def _speed_sensor(
+    key: str, value_fn: Callable[[SynoDownloadData], int | None]
+) -> SynoDownloadSensorDescription:
+    return SynoDownloadSensorDescription(
+        key=key,
+        translation_key=f"download_{key}",
+        device_class=SensorDeviceClass.DATA_RATE,
+        native_unit_of_measurement=UnitOfDataRate.BYTES_PER_SECOND,
+        suggested_unit_of_measurement=UnitOfDataRate.MEGABYTES_PER_SECOND,
+        suggested_display_precision=2,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=value_fn,
+    )
+
+
+def _task_sensor(
+    key: str, value_fn: Callable[[SynoDownloadData], int]
+) -> SynoDownloadSensorDescription:
+    return SynoDownloadSensorDescription(
+        key=key,
+        translation_key=f"download_{key}",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=value_fn,
+    )
+
+
+DOWNLOAD_SENSORS: tuple[SynoDownloadSensorDescription, ...] = (
+    _speed_sensor("download_speed", lambda data: data.statistic.speed_download),
+    _speed_sensor("upload_speed", lambda data: data.statistic.speed_upload),
+    _task_sensor("tasks", lambda data: len(data.tasks)),
+    # Tasks that are transferring or about to: everything between waiting
+    # and finished, without seeding.
+    _task_sensor(
+        "tasks_active",
+        lambda data: _task_count(
+            data,
+            "waiting",
+            "downloading",
+            "finishing",
+            "hash_checking",
+            "filehosting_waiting",
+            "extracting",
+        ),
+    ),
+    _task_sensor("tasks_paused", lambda data: _task_count(data, "paused")),
+    _task_sensor("tasks_finished", lambda data: _task_count(data, "finished")),
+    _task_sensor("tasks_seeding", lambda data: _task_count(data, "seeding")),
+    # "error" and every state the guide lists as detail of an erroneous task.
+    _task_sensor(
+        "tasks_error",
+        lambda data: (
+            len(data.tasks) - _task_count(data, *(set(DS_TASK_STATES) - {"error"}))
+        ),
+    ),
+    SynoDownloadSensorDescription(
+        key="version",
+        translation_key="download_version",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.info.version_string,
+    ),
+)
+
+
 def _enum_value[T: (float, str, None)](
     description: SensorEntityDescription, value: T
 ) -> T | None:
@@ -298,6 +377,12 @@ async def async_setup_entry(
     async_add_entities(
         SynoSystemSensor(coordinator, description) for description in SYSTEM_SENSORS
     )
+
+    if (download := entry.runtime_data.download_coordinator) is not None:
+        async_add_entities(
+            SynoDownloadSensor(download, description)
+            for description in DOWNLOAD_SENSORS
+        )
 
     if (vmm := entry.runtime_data.vmm_coordinator) is None:
         return
@@ -375,3 +460,16 @@ class SynoVmmObjectSensor(SynoVmmObjectEntity, SensorEntity):
             return None
         description = self.entity_description
         return _enum_value(description, description.value_fn(item))
+
+
+class SynoDownloadSensor(SynoDownloadEntity, SensorEntity):
+    """A sensor of Download Station."""
+
+    entity_description: SynoDownloadSensorDescription
+
+    @property
+    def native_value(self) -> int | str | None:
+        """Return the value from the latest update."""
+        if (data := self.coordinator.data) is None:
+            return None
+        return self.entity_description.value_fn(data)

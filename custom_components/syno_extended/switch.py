@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.components.switch import (
@@ -9,11 +10,13 @@ from homeassistant.components.switch import (
     SwitchEntity,
     SwitchEntityDescription,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EntityCategory
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import SynoExtendedConfigEntry
-from .entity import SynoVmEntity, async_add_vmm_entities
+from .coordinator import SynoDownloadCoordinator
+from .entity import SynoDownloadEntity, SynoVmEntity, async_add_vmm_entities
 
 # Actions go to the NAS one at a time.
 PARALLEL_UPDATES = 1
@@ -27,6 +30,42 @@ VM_POWER = SwitchEntityDescription(
 # reports "preparing" between the power-on request and "running".
 VM_ON_STATES = frozenset({"running", "booting", "preparing", "shutting_down"})
 
+DOWNLOAD_SCHEDULE = SwitchEntityDescription(
+    key="schedule",
+    translation_key="download_schedule",
+    device_class=SwitchDeviceClass.SWITCH,
+    entity_category=EntityCategory.CONFIG,
+)
+
+
+@callback
+def _async_add_download_switch(
+    entry: SynoExtendedConfigEntry,
+    download: SynoDownloadCoordinator,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Add the schedule switch once the NAS reported the schedule.
+
+    Only an account that manages Download Station can read and change it;
+    with another account there is no switch.
+    """
+    remove_listener: Callable[[], None] | None = None
+
+    @callback
+    def _async_add() -> None:
+        nonlocal remove_listener
+        if download.data is None or download.data.schedule_enabled is None:
+            return
+        if remove_listener:
+            remove_listener()
+            remove_listener = None
+        async_add_entities([SynoDownloadScheduleSwitch(download, DOWNLOAD_SCHEDULE)])
+
+    _async_add()
+    if download.data is None or download.data.schedule_enabled is None:
+        remove_listener = download.async_add_listener(_async_add)
+        entry.async_on_unload(lambda: remove_listener and remove_listener())
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -34,6 +73,9 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the switches of a config entry."""
+    if (download := entry.runtime_data.download_coordinator) is not None:
+        _async_add_download_switch(entry, download, async_add_entities)
+
     if (vmm := entry.runtime_data.vmm_coordinator) is None:
         return
     entry.async_on_unload(
@@ -65,3 +107,29 @@ class SynoVmPowerSwitch(SynoVmEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Shut down the machine (not forced: the guest system shuts down)."""
         await self._async_guest_action("shutdown")
+
+
+class SynoDownloadScheduleSwitch(SynoDownloadEntity, SwitchEntity):
+    """Enables and disables the download schedule of Download Station."""
+
+    @property
+    def available(self) -> bool:
+        """Return whether the last update reported the schedule."""
+        return super().available and self.coordinator.data.schedule_enabled is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return whether the schedule is enabled."""
+        return self.coordinator.data.schedule_enabled
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Enable the schedule."""
+        await self._async_change(
+            self.coordinator.client.async_set_download_schedule(True)
+        )
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Disable the schedule."""
+        await self._async_change(
+            self.coordinator.client.async_set_download_schedule(False)
+        )

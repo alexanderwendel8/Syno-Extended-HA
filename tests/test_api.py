@@ -12,6 +12,10 @@ from custom_components.syno_extended.api import (
     SynoApiClient,
     SynoApiError,
     SynoCannotConnect,
+    SynoDownloadInfo,
+    SynoDownloadStatistic,
+    SynoDownloadTask,
+    SynoDownloadTaskError,
     SynoInvalidAuth,
     SynoOtpRequired,
     SynoResponseError,
@@ -139,7 +143,9 @@ async def test_system_info_logs_in_first() -> None:
         "query": (
             "SYNO.API.Auth,SYNO.DSM.Info,SYNO.Virtualization.API.Guest,"
             "SYNO.Virtualization.API.Guest.Action,SYNO.Virtualization.API.Host,"
-            "SYNO.Virtualization.API.Storage"
+            "SYNO.Virtualization.API.Storage,SYNO.DownloadStation.Info,"
+            "SYNO.DownloadStation.Schedule,SYNO.DownloadStation.Statistic,"
+            "SYNO.DownloadStation.Task"
         ),
     }
     assert login[0] == "https://nas.local:5001/webapi/entry.cgi"
@@ -514,6 +520,186 @@ async def test_vmm_set_autorun() -> None:
     assert err.value.code == 402
     with pytest.raises(ValueError):
         await client.async_vmm_set_autorun("guest-1", 3)
+
+
+# Paths as in the examples of the Download Station Web API guide.
+DS_API_INFO = {
+    "success": True,
+    "data": {
+        **API_INFO["data"],
+        **{
+            f"SYNO.DownloadStation.{name}": {
+                "path": f"DownloadStation/{name.lower()}.cgi",
+                "minVersion": 1,
+                "maxVersion": 1,
+            }
+            for name in ("Info", "Schedule", "Statistic", "Task")
+        },
+    },
+}
+SESSION = {"_sid": "session-1", "SynoToken": "token-1"}
+
+
+async def test_download_station_reads() -> None:
+    """Version, speeds, tasks and schedule come from the documented methods."""
+    client = make_client(
+        DS_API_INFO,
+        LOGIN,
+        ok(is_manager=True, version=2269, version_string="3.2-2269"),
+        ok(
+            speed_download=1096013,
+            speed_upload=321,
+            emule_speed_download=81731,
+            emule_speed_upload=464,
+        ),
+        ok(
+            total=3,
+            offset=0,
+            tasks=[
+                {"id": "dbid_001", "type": "bt", "title": "x", "status": "downloading"},
+                {"id": "dbid_002", "type": "http", "title": "y", "status": "finished"},
+                # Cannot be read and is skipped.
+                {"id": "dbid_003"},
+                "nonsense",
+            ],
+        ),
+        ok(enabled=True, emule_enabled=False),
+        ok(emule_enabled=False),
+    )
+
+    assert await client.async_get_download_info() == SynoDownloadInfo(
+        version_string="3.2-2269", is_manager=True
+    )
+    assert await client.async_get_download_statistic() == SynoDownloadStatistic(
+        speed_download=1096013, speed_upload=321
+    )
+    assert await client.async_get_download_tasks() == [
+        SynoDownloadTask(id="dbid_001", status="downloading"),
+        SynoDownloadTask(id="dbid_002", status="finished"),
+    ]
+    assert await client.async_get_download_schedule() is True
+    # The response does not say.
+    assert await client.async_get_download_schedule() is None
+
+    assert [(call[0].rsplit("/webapi/")[1], call[1]) for call in calls(client)[2:]] == [
+        (
+            "DownloadStation/info.cgi",
+            {
+                "api": "SYNO.DownloadStation.Info",
+                "version": 1,
+                "method": "getinfo",
+                **SESSION,
+            },
+        ),
+        (
+            "DownloadStation/statistic.cgi",
+            {
+                "api": "SYNO.DownloadStation.Statistic",
+                "version": 1,
+                "method": "getinfo",
+                **SESSION,
+            },
+        ),
+        (
+            "DownloadStation/task.cgi",
+            {
+                "api": "SYNO.DownloadStation.Task",
+                "version": 1,
+                "method": "list",
+                **SESSION,
+            },
+        ),
+        *[
+            (
+                "DownloadStation/schedule.cgi",
+                {
+                    "api": "SYNO.DownloadStation.Schedule",
+                    "version": 1,
+                    "method": "getconfig",
+                    **SESSION,
+                },
+            )
+        ]
+        * 2,
+    ]
+
+
+@pytest.mark.parametrize("data", [None, [], {"tasks": None}, {}])
+async def test_download_tasks_invalid(data: Any) -> None:
+    """A response without the list of tasks is an error."""
+    client = make_client(DS_API_INFO, LOGIN, {"success": True, "data": data})
+    with pytest.raises(SynoResponseError):
+        await client.async_get_download_tasks()
+
+
+async def test_download_info_defaults() -> None:
+    """Missing fields are unknown; without ``is_manager`` no manager."""
+    client = make_client(DS_API_INFO, LOGIN, ok(), ok())
+    assert await client.async_get_download_info() == SynoDownloadInfo()
+    assert await client.async_get_download_statistic() == SynoDownloadStatistic()
+
+
+async def test_download_schedule_set() -> None:
+    """The schedule is changed with ``setconfig``."""
+    client = make_client(DS_API_INFO, LOGIN, {"success": True}, {"success": True})
+    await client.async_set_download_schedule(True)
+    await client.async_set_download_schedule(False)
+    assert [call[1] for call in calls(client)[2:]] == [
+        {
+            "api": "SYNO.DownloadStation.Schedule",
+            "version": 1,
+            "method": "setconfig",
+            "enabled": enabled,
+            **SESSION,
+        }
+        for enabled in ("true", "false")
+    ]
+
+
+async def test_download_task_action() -> None:
+    """Pause and resume send the IDs; only real errors are raised."""
+    client = make_client(
+        DS_API_INFO,
+        LOGIN,
+        # 405: the task cannot be paused in its state, no error.
+        {
+            "success": True,
+            "data": [{"error": 405, "id": "dbid_001"}, {"error": 0, "id": "dbid_002"}],
+        },
+        {
+            "success": True,
+            "data": [
+                {"error": 404, "id": "dbid_001"},
+                {"error": 404, "id": "dbid_002"},
+                {"error": 0, "id": "dbid_003"},
+                "nonsense",
+            ],
+        },
+        {"success": True, "data": None},
+    )
+    await client.async_download_task_action("pause", ["dbid_001", "dbid_002"])
+    assert calls(client)[-1][1] == {
+        "api": "SYNO.DownloadStation.Task",
+        "version": 1,
+        "method": "pause",
+        "id": "dbid_001,dbid_002",
+        **SESSION,
+    }
+
+    with pytest.raises(SynoDownloadTaskError) as err:
+        await client.async_download_task_action("resume", ["dbid_001"])
+    assert (err.value.codes, err.value.count) == ((404,), 2)
+    assert "dbid" not in str(err.value)
+
+    with pytest.raises(SynoResponseError):
+        await client.async_download_task_action("resume", ["dbid_001"])
+
+    # Nothing to do: no request.
+    count = len(calls(client))
+    await client.async_download_task_action("pause", [])
+    assert len(calls(client)) == count
+    with pytest.raises(ValueError):
+        await client.async_download_task_action("delete", ["dbid_001"])
 
 
 async def test_session_expired_logs_in_again() -> None:

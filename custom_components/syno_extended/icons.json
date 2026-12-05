@@ -75,6 +75,33 @@
       },
       "vmm_storage_volume": {
         "default": "mdi:folder"
+      },
+      "download_download_speed": {
+        "default": "mdi:download"
+      },
+      "download_upload_speed": {
+        "default": "mdi:upload"
+      },
+      "download_tasks": {
+        "default": "mdi:format-list-bulleted"
+      },
+      "download_tasks_active": {
+        "default": "mdi:progress-download"
+      },
+      "download_tasks_paused": {
+        "default": "mdi:pause-circle-outline"
+      },
+      "download_tasks_finished": {
+        "default": "mdi:check-circle-outline"
+      },
+      "download_tasks_seeding": {
+        "default": "mdi:upload-network-outline"
+      },
+      "download_tasks_error": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "download_version": {
+        "default": "mdi:download-box-outline"
       }
     },
     "switch": {
@@ -83,11 +110,20 @@
         "state": {
           "off": "mdi:monitor-off"
         }
+      },
+      "download_schedule": {
+        "default": "mdi:calendar-clock"
       }
     },
     "button": {
       "vm_force_power_off": {
         "default": "mdi:power-plug-off"
+      },
+      "download_pause_all": {
+        "default": "mdi:pause"
+      },
+      "download_resume_all": {
+        "default": "mdi:play"
       }
     },
     "select": {

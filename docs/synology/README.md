@@ -66,6 +66,9 @@ nicht von Hand bearbeiten.
 - Für viele DSM-interne APIs (`SYNO.Core.*`, `SYNO.Storage.*`, `SYNO.Docker.*`, Photos, Drive,
   Active Backup) gibt es **keine offizielle Dokumentation**. Was eine konkrete DSM-Instanz
   anbietet, zeigt `SYNO.API.Info` mit `query=all`.
+- **Container Manager (Docker), `SYNO.Docker.*`:** ebenfalls ohne offizielle Dokumentation.
+  Was Open-Source-Clients über die API verraten, steht in der eigenen Zusammenstellung
+  [`container-manager-api.md`](container-manager-api.md) (inoffiziell, an keinem NAS geprüft).
 
 ## Aktualisieren
 

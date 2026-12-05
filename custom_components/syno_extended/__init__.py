@@ -22,9 +22,14 @@ from .const import (
     CONF_API_GROUPS,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    GROUP_DOWNLOAD_STATION,
     GROUP_VIRTUAL_MACHINE_MANAGER,
 )
-from .coordinator import SynoSystemCoordinator, SynoVmmCoordinator
+from .coordinator import (
+    SynoDownloadCoordinator,
+    SynoSystemCoordinator,
+    SynoVmmCoordinator,
+)
 from .entity import nas_device_attributes
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,6 +53,8 @@ class SynoRuntimeData:
     api_groups: frozenset[str]
     # None if the group "virtual_machine_manager" is turned off.
     vmm_coordinator: SynoVmmCoordinator | None = None
+    # None if the group "download_station" is turned off.
+    download_coordinator: SynoDownloadCoordinator | None = None
 
 
 type SynoExtendedConfigEntry = ConfigEntry[SynoRuntimeData]
@@ -94,12 +101,20 @@ async def async_setup_entry(
         # Not required for the setup: a failure is logged and retried at the
         # next interval, the entities are added once the data has arrived.
         await vmm_coordinator.async_refresh()
+    download_coordinator: SynoDownloadCoordinator | None = None
+    if GROUP_DOWNLOAD_STATION in api_groups:
+        download_coordinator = SynoDownloadCoordinator(
+            hass, entry, client, info.serial, interval
+        )
+        # Not required for the setup either.
+        await download_coordinator.async_refresh()
 
     entry.runtime_data = SynoRuntimeData(
         client=client,
         system_coordinator=system_coordinator,
         api_groups=api_groups,
         vmm_coordinator=vmm_coordinator,
+        download_coordinator=download_coordinator,
     )
 
     # No update listener: the options flow (OptionsFlowWithReload) and the

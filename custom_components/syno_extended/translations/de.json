@@ -187,16 +187,52 @@
       },
       "vmm_storage_volume": {
         "name": "VMM-Speicher {name} Volume"
+      },
+      "download_download_speed": {
+        "name": "Download Station Download-Geschwindigkeit"
+      },
+      "download_upload_speed": {
+        "name": "Download Station Upload-Geschwindigkeit"
+      },
+      "download_tasks": {
+        "name": "Download Station Aufgaben"
+      },
+      "download_tasks_active": {
+        "name": "Download Station aktive Aufgaben"
+      },
+      "download_tasks_paused": {
+        "name": "Download Station pausierte Aufgaben"
+      },
+      "download_tasks_finished": {
+        "name": "Download Station abgeschlossene Aufgaben"
+      },
+      "download_tasks_seeding": {
+        "name": "Download Station Aufgaben im Seeding"
+      },
+      "download_tasks_error": {
+        "name": "Download Station Aufgaben mit Fehler"
+      },
+      "download_version": {
+        "name": "Download Station Version"
       }
     },
     "switch": {
       "vm_power": {
         "name": "Eingeschaltet"
+      },
+      "download_schedule": {
+        "name": "Download Station Zeitplan"
       }
     },
     "button": {
       "vm_force_power_off": {
         "name": "Ausschalten erzwingen"
+      },
+      "download_pause_all": {
+        "name": "Download Station alle pausieren"
+      },
+      "download_resume_all": {
+        "name": "Download Station alle fortsetzen"
       }
     },
     "select": {
@@ -239,6 +275,12 @@
     },
     "vmm_request_failed": {
       "message": "Die Aktion für {name} konnte nicht an das NAS gesendet werden."
+    },
+    "download_tasks_refused": {
+      "message": "Download Station hat die Aktion für {count} Aufgabe(n) abgelehnt (Fehlercode {codes})."
+    },
+    "download_request_failed": {
+      "message": "Die Aktion konnte nicht an Download Station gesendet werden."
     }
   }
 }

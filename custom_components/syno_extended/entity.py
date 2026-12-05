@@ -16,6 +16,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import (
     SynoApiError,
+    SynoDownloadTaskError,
     SynoSystemInfo,
     SynoVmGuest,
     SynoVmHost,
@@ -24,6 +25,7 @@ from .api import (
 )
 from .const import DOMAIN
 from .coordinator import (
+    SynoDownloadCoordinator,
     SynoSystemCoordinator,
     SynoVmmCoordinator,
     SynoVmmData,
@@ -233,3 +235,45 @@ def async_add_vmm_entities(
 
     _async_update()
     return coordinator.async_add_listener(_async_update)
+
+
+class SynoDownloadEntity(CoordinatorEntity[SynoDownloadCoordinator]):
+    """Entity of Download Station; belongs to the NAS device."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self, coordinator: SynoDownloadCoordinator, description: EntityDescription
+    ) -> None:
+        """Initialize the entity."""
+        super().__init__(coordinator)
+        self.entity_description = description
+        self._attr_unique_id = (
+            f"{coordinator.serial}_download_station_{description.key}"
+        )
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, coordinator.serial)})
+
+    @property
+    def available(self) -> bool:
+        """Return whether the last update worked."""
+        return super().available and self.coordinator.data is not None
+
+    async def _async_change(self, request: Awaitable[None]) -> None:
+        """Send a change to Download Station and fetch its new state."""
+        try:
+            await request
+        except SynoDownloadTaskError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="download_tasks_refused",
+                translation_placeholders={
+                    "count": str(err.count),
+                    "codes": ", ".join(str(code) for code in err.codes),
+                },
+            ) from err
+        except SynoApiError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="download_request_failed",
+            ) from err
+        await self.coordinator.async_refresh_after_change()

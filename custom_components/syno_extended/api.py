@@ -59,6 +59,11 @@ API_VMM_GUEST = "SYNO.Virtualization.API.Guest"
 API_VMM_GUEST_ACTION = "SYNO.Virtualization.API.Guest.Action"
 API_VMM_HOST = "SYNO.Virtualization.API.Host"
 API_VMM_STORAGE = "SYNO.Virtualization.API.Storage"
+# "Download Station Web API", chapter 4.
+API_DS_INFO = "SYNO.DownloadStation.Info"
+API_DS_SCHEDULE = "SYNO.DownloadStation.Schedule"
+API_DS_STATISTIC = "SYNO.DownloadStation.Statistic"
+API_DS_TASK = "SYNO.DownloadStation.Task"
 
 # "The location of SYNO.API.Info is fixed" (guide, "Making API Requests").
 API_INFO_PATH = "entry.cgi"
@@ -67,8 +72,8 @@ API_INFO_VERSION = 1
 # Versions this client was written for. SYNO.API.Auth: 6 is the version the
 # guide recommends (available: 3 - 7). The version sent is the lower one of
 # this and the maximum version the NAS reports. APIs of packages (Virtual
-# Machine Manager) are missing on a NAS without the package; that is only an
-# error when such an API is called.
+# Machine Manager, Download Station) are missing on a NAS without the package;
+# that is only an error when such an API is called.
 API_VERSIONS = {
     API_AUTH: 6,
     API_DSM_INFO: 2,
@@ -76,6 +81,10 @@ API_VERSIONS = {
     API_VMM_GUEST_ACTION: 1,
     API_VMM_HOST: 1,
     API_VMM_STORAGE: 1,
+    API_DS_INFO: 1,
+    API_DS_SCHEDULE: 1,
+    API_DS_STATISTIC: 1,
+    API_DS_TASK: 1,
 }
 # SynoToken and device token exist since version 6 of SYNO.API.Auth.
 AUTH_VERSION_TOKENS = 6
@@ -153,6 +162,27 @@ VMM_ERRORS = {
 # caller that gave up and repeats the request gets this answer.
 VMM_ALREADY_DONE = {"poweron": 904, "shutdown": 907, "poweroff": 907}
 
+# Download Station Web API: task states ("Appendix A: Download Task Status").
+# A task can also report a value of "Appendix B: Values for Details of
+# Erroneous Task" as its status; every state not listed here is an error.
+DS_TASK_STATES = (
+    "waiting",
+    "downloading",
+    "paused",
+    "finishing",
+    "finished",
+    "hash_checking",
+    "seeding",
+    "filehosting_waiting",
+    "extracting",
+    "error",
+)
+# Methods of SYNO.DownloadStation.Task that change the state of tasks.
+DS_TASK_ACTIONS = ("pause", "resume")
+# "API Error Code" of SYNO.DownloadStation.Task: a task that cannot be paused
+# or resumed in its current state. Not a failure when acting on many tasks.
+DS_ERROR_INVALID_ACTION = 405
+
 
 class SynoApiError(Exception):
     """Base error for the DSM API client."""
@@ -200,6 +230,22 @@ class SynoVmmError(SynoApiError):
         super().__init__(f"Virtual Machine Manager failed with error code {code}")
         self.code = code
         self.reason = VMM_ERRORS.get(code, "unknown")
+
+
+class SynoDownloadTaskError(SynoApiError):
+    """Download Station refused an action for some tasks.
+
+    ``codes`` are the error codes of the guide ("API Error Code" of
+    ``SYNO.DownloadStation.Task``), ``count`` the number of refused tasks.
+    """
+
+    def __init__(self, codes: Iterable[int], count: int) -> None:
+        self.codes = tuple(sorted(set(codes)))
+        self.count = count
+        super().__init__(
+            f"Download Station refused {count} task(s) with error code(s) "
+            + ", ".join(str(code) for code in self.codes)
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -370,6 +416,66 @@ class SynoVmStorage:
             host_name=_field(data, "host_name", str),
             volume_path=_field(data, "volume_path", str),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class SynoDownloadInfo:
+    """Download Station itself (``SYNO.DownloadStation.Info``, ``getinfo``)."""
+
+    version_string: str | None = None
+    # Whether the account may read and change the settings of Download Station
+    # ("admin only" in the guide), e.g. the schedule.
+    is_manager: bool = False
+
+    @classmethod
+    def from_api(cls, data: Mapping[str, Any]) -> SynoDownloadInfo:
+        """Create from the ``data`` object of the response."""
+        return cls(
+            version_string=_field(data, "version_string", str),
+            is_manager=_field(data, "is_manager", bool) is True,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SynoDownloadStatistic:
+    """Total speeds in bytes per second, without eMule.
+
+    ``SYNO.DownloadStation.Statistic``, ``getinfo``.
+    """
+
+    speed_download: int | None = None
+    speed_upload: int | None = None
+
+    @classmethod
+    def from_api(cls, data: Mapping[str, Any]) -> SynoDownloadStatistic:
+        """Create from the ``data`` object of the response."""
+        return cls(
+            speed_download=_field(data, "speed_download", int),
+            speed_upload=_field(data, "speed_upload", int),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SynoDownloadTask:
+    """A download task (``SYNO.DownloadStation.Task``, ``list``).
+
+    Only ID and state are kept: title, address and owner of a task can be
+    personal and are not needed.
+    """
+
+    id: str
+    # See DS_TASK_STATES.
+    status: str
+
+    @classmethod
+    def from_api(cls, data: Any) -> SynoDownloadTask:
+        """Create from a ``<Task Object>``."""
+        if not isinstance(data, Mapping):
+            raise SynoResponseError("entry is not an object")
+        for key in ("id", "status"):
+            if not _field(data, key, str):
+                raise SynoResponseError(f"field '{key}' is missing")
+        return cls(id=data["id"], status=data["status"])
 
 
 class SynoApiClient:
@@ -699,6 +805,96 @@ class SynoApiClient:
             )
         except SynoErrorCode as err:
             raise SynoVmmError(err.code) from err
+
+    async def _async_get_ds_object(self, api: str, method: str) -> Mapping[str, Any]:
+        """Call a method of a Download Station API that returns one object."""
+        data = await self._async_call(api, method)
+        if not isinstance(data, Mapping):
+            raise SynoResponseError(f"{api}: unexpected response")
+        return data
+
+    async def async_get_download_info(self) -> SynoDownloadInfo:
+        """Return version of Download Station and whether the account manages it.
+
+        ``SYNO.DownloadStation.Info``, method ``getinfo``.
+        """
+        return SynoDownloadInfo.from_api(
+            await self._async_get_ds_object(API_DS_INFO, "getinfo")
+        )
+
+    async def async_get_download_statistic(self) -> SynoDownloadStatistic:
+        """Return the total download and upload speed.
+
+        ``SYNO.DownloadStation.Statistic``, method ``getinfo``.
+        """
+        return SynoDownloadStatistic.from_api(
+            await self._async_get_ds_object(API_DS_STATISTIC, "getinfo")
+        )
+
+    async def async_get_download_tasks(self) -> list[SynoDownloadTask]:
+        """Return all download tasks the account can see.
+
+        ``SYNO.DownloadStation.Task``, method ``list`` (without ``limit``:
+        all tasks). Entries that cannot be read are skipped; the log names
+        the field, never a value.
+        """
+        data = await self._async_get_ds_object(API_DS_TASK, "list")
+        entries = data.get("tasks")
+        if not isinstance(entries, list):
+            raise SynoResponseError(f"{API_DS_TASK}: unexpected response")
+        tasks: list[SynoDownloadTask] = []
+        for entry in entries:
+            try:
+                tasks.append(SynoDownloadTask.from_api(entry))
+            except SynoResponseError as err:
+                _LOGGER.debug("%s: entry skipped: %s", API_DS_TASK, err)
+        return tasks
+
+    async def async_get_download_schedule(self) -> bool | None:
+        """Return whether the download schedule is enabled.
+
+        ``SYNO.DownloadStation.Schedule``, method ``getconfig`` ("admin
+        only"). None if the response does not say.
+        """
+        data = await self._async_get_ds_object(API_DS_SCHEDULE, "getconfig")
+        return _field(data, "enabled", bool)
+
+    async def async_set_download_schedule(self, enabled: bool) -> None:
+        """Enable or disable the download schedule.
+
+        ``SYNO.DownloadStation.Schedule``, method ``setconfig``, parameter
+        ``enabled`` ("admin only").
+        """
+        await self._async_call(
+            API_DS_SCHEDULE, "setconfig", enabled="true" if enabled else "false"
+        )
+
+    async def async_download_task_action(
+        self, action: str, task_ids: Iterable[str]
+    ) -> None:
+        """Pause or resume download tasks.
+
+        ``SYNO.DownloadStation.Task``, methods ``pause`` and ``resume``,
+        parameter ``id`` (task IDs separated by ","). The response lists an
+        error code per task. A task that cannot be paused or resumed in its
+        current state (405) is not an error; any other code is.
+        """
+        if action not in DS_TASK_ACTIONS:
+            raise ValueError(f"unknown action {action}")
+        if not (ids := list(task_ids)):
+            return
+        data = await self._async_call(API_DS_TASK, action, id=",".join(ids))
+        if not isinstance(data, list):
+            raise SynoResponseError(f"{API_DS_TASK}: unexpected response")
+        codes = [
+            code
+            for entry in data
+            if isinstance(entry, Mapping)
+            and (code := _field(entry, "error", int))
+            and code != DS_ERROR_INVALID_ACTION
+        ]
+        if codes:
+            raise SynoDownloadTaskError(codes, len(codes))
 
 
 def async_create_api_client(

@@ -53,6 +53,26 @@ async def async_get_config_entry_diagnostics(
                 "failed": vmm.data.failed if vmm.data else None,
             }
         ),
+        # Only counts and states: titles of download tasks can be personal.
+        "download_coordinator": (
+            None
+            if (download := entry.runtime_data.download_coordinator) is None
+            else {
+                "last_update_success": download.last_update_success,
+                **(
+                    {}
+                    if download.data is None
+                    else {
+                        "version_string": download.data.info.version_string,
+                        "is_manager": download.data.info.is_manager,
+                        "schedule_enabled": download.data.schedule_enabled,
+                        "task_states": sorted(
+                            task.status for task in download.data.tasks
+                        ),
+                    }
+                ),
+            }
+        ),
         "system_coordinator": {
             "last_update_success": coordinator.last_update_success,
             "model": info.model,

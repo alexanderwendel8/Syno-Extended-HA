@@ -15,6 +15,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.syno_extended.api import (
     SynoApiClient,
+    SynoDownloadInfo,
+    SynoDownloadStatistic,
+    SynoDownloadTask,
     SynoSystemInfo,
     SynoVmGuest,
     SynoVmHost,
@@ -23,6 +26,7 @@ from custom_components.syno_extended.api import (
 from custom_components.syno_extended.const import (
     CONF_API_GROUPS,
     DOMAIN,
+    GROUP_DOWNLOAD_STATION,
     GROUP_VIRTUAL_MACHINE_MANAGER,
 )
 
@@ -78,6 +82,20 @@ VMM_STORAGE = SynoVmStorage(
     volume_path="/volume1",
 )
 
+DOWNLOAD_INFO = SynoDownloadInfo(version_string="4.0.3-4720", is_manager=True)
+DOWNLOAD_STATISTIC = SynoDownloadStatistic(speed_download=2500000, speed_upload=125000)
+DOWNLOAD_TASKS = [
+    SynoDownloadTask(id="dbid_1", status="downloading"),
+    SynoDownloadTask(id="dbid_2", status="waiting"),
+    SynoDownloadTask(id="dbid_3", status="paused"),
+    SynoDownloadTask(id="dbid_4", status="finished"),
+    SynoDownloadTask(id="dbid_5", status="finished"),
+    SynoDownloadTask(id="dbid_6", status="seeding"),
+    SynoDownloadTask(id="dbid_7", status="error"),
+    # A detail of an erroneous task reported as status.
+    SynoDownloadTask(id="dbid_8", status="broken_link"),
+]
+
 
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
@@ -102,6 +120,19 @@ def vmm_entry(hass) -> MockConfigEntry:
         title="DS920+",
         unique_id=SERIAL,
         data={**CONNECTION, CONF_API_GROUPS: [GROUP_VIRTUAL_MACHINE_MANAGER]},
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+@pytest.fixture
+def download_entry(hass) -> MockConfigEntry:
+    """Return a config entry with the group Download Station turned on."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="DS920+",
+        unique_id=SERIAL,
+        data={**CONNECTION, CONF_API_GROUPS: [GROUP_DOWNLOAD_STATION]},
     )
     entry.add_to_hass(hass)
     return entry
@@ -141,6 +172,32 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
         patch.object(
             SynoApiClient, "async_vmm_set_autorun", AsyncMock()
         ) as vmm_set_autorun,
+        patch.object(
+            SynoApiClient,
+            "async_get_download_info",
+            AsyncMock(return_value=DOWNLOAD_INFO),
+        ) as download_info,
+        patch.object(
+            SynoApiClient,
+            "async_get_download_statistic",
+            AsyncMock(return_value=DOWNLOAD_STATISTIC),
+        ) as download_statistic,
+        patch.object(
+            SynoApiClient,
+            "async_get_download_tasks",
+            AsyncMock(return_value=list(DOWNLOAD_TASKS)),
+        ) as download_tasks,
+        patch.object(
+            SynoApiClient,
+            "async_get_download_schedule",
+            AsyncMock(return_value=True),
+        ) as download_schedule,
+        patch.object(
+            SynoApiClient, "async_set_download_schedule", AsyncMock()
+        ) as set_download_schedule,
+        patch.object(
+            SynoApiClient, "async_download_task_action", AsyncMock()
+        ) as download_task_action,
     ):
         yield {
             "login": login,
@@ -152,4 +209,10 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
             "vmm_storages": vmm_storages,
             "vmm_guest_action": vmm_guest_action,
             "vmm_set_autorun": vmm_set_autorun,
+            "download_info": download_info,
+            "download_statistic": download_statistic,
+            "download_tasks": download_tasks,
+            "download_schedule": download_schedule,
+            "set_download_schedule": set_download_schedule,
+            "download_task_action": download_task_action,
         }
