@@ -11,7 +11,7 @@ from datetime import timedelta
 import logging
 from typing import TYPE_CHECKING
 
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
@@ -21,6 +21,8 @@ from .api import (
     SynoApiClient,
     SynoApiError,
     SynoCannotConnect,
+    SynoContainer,
+    SynoContainerResource,
     SynoDownloadInfo,
     SynoDownloadStatistic,
     SynoDownloadTask,
@@ -79,6 +81,44 @@ class SynoSystemCoordinator(DataUpdateCoordinator[SynoSystemInfo]):
 def vm_device_identifier(serial: str, guest_id: str) -> tuple[str, str]:
     """Return the device identifier of a virtual machine of a NAS."""
     return (DOMAIN, f"{serial}_vm_{guest_id}")
+
+
+def container_device_identifier(serial: str, name: str) -> tuple[str, str]:
+    """Return the device identifier of a container of a NAS."""
+    return (DOMAIN, f"{serial}_container_{name}")
+
+
+@callback
+def _async_sync_child_devices(
+    hass: HomeAssistant,
+    entry_id: str,
+    prefix: str,
+    current: dict[tuple[str, str], str],
+) -> None:
+    """Remove child devices that are gone, rename renamed ones.
+
+    ``current`` maps the identifier of every object the NAS reports to its
+    name; ``prefix`` is what the identifiers of this kind of device start
+    with. Compares against the device registry, so objects deleted while Home
+    Assistant was not running are found as well. Removing a device also
+    removes its entities. A name set by the user (``name_by_user``) is kept.
+    """
+    registry = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(registry, entry_id):
+        identifier = next(
+            (
+                identifier
+                for identifier in device.identifiers
+                if identifier[0] == DOMAIN and identifier[1].startswith(prefix)
+            ),
+            None,
+        )
+        if identifier is None:
+            continue  # The NAS itself or a device of another group.
+        if (name := current.get(identifier)) is None:
+            registry.async_remove_device(device.id)
+        elif device.name != name:
+            registry.async_update_device(device.id, name=name)
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,35 +239,16 @@ class SynoVmmCoordinator(SynoGroupCoordinator[SynoVmmData]):
         return data
 
     def _async_sync_vm_devices(self, guests: dict[str, SynoVmGuest]) -> None:
-        """Remove devices of deleted virtual machines, rename renamed ones.
-
-        Compares against the device registry, so machines deleted while Home
-        Assistant was not running are found as well. Removing a device also
-        removes its entities. A name set by the user (``name_by_user``) is kept.
-        """
-        registry = dr.async_get(self.hass)
-        current = {
-            vm_device_identifier(self.serial, guest.id): guest
-            for guest in guests.values()
-        }
-        prefix = vm_device_identifier(self.serial, "")[1]
-        for device in dr.async_entries_for_config_entry(
-            registry, self.config_entry.entry_id
-        ):
-            identifier = next(
-                (
-                    identifier
-                    for identifier in device.identifiers
-                    if identifier[0] == DOMAIN and identifier[1].startswith(prefix)
-                ),
-                None,
-            )
-            if identifier is None:
-                continue  # The NAS itself.
-            if (guest := current.get(identifier)) is None:
-                registry.async_remove_device(device.id)
-            elif device.name != guest.name:
-                registry.async_update_device(device.id, name=guest.name)
+        """Remove devices of deleted virtual machines, rename renamed ones."""
+        _async_sync_child_devices(
+            self.hass,
+            self.config_entry.entry_id,
+            vm_device_identifier(self.serial, "")[1],
+            {
+                vm_device_identifier(self.serial, guest.id): guest.name
+                for guest in guests.values()
+            },
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -288,3 +309,87 @@ class SynoDownloadCoordinator(SynoGroupCoordinator[SynoDownloadData]):
             raise ConfigEntryAuthFailed(str(err)) from err
         except SynoApiError as err:
             raise UpdateFailed(str(err)) from err
+
+
+@dataclass(frozen=True, slots=True)
+class SynoContainerData:
+    """Containers of Container Manager and their load, by name."""
+
+    containers: dict[str, SynoContainer]
+    # Empty if the NAS refused the load at the last update.
+    resources: dict[str, SynoContainerResource] = field(default_factory=dict)
+
+
+class SynoContainerCoordinator(SynoGroupCoordinator[SynoContainerData]):
+    """Polls Container Manager (API group ``container_manager``)."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: SynoExtendedConfigEntry,
+        client: SynoApiClient,
+        serial: str,
+        nas_device_id: str,
+        interval: int,
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} {entry.title} Container Manager",
+            update_interval=timedelta(seconds=interval),
+        )
+        self.client = client
+        self.serial = serial
+        # Registry ID of the NAS device, parent of the containers.
+        self.nas_device_id = nas_device_id
+        # Whether the failure of the load is already in the log.
+        self._resources_reported = False
+
+    async def _async_update_data(self) -> SynoContainerData:
+        """Fetch the containers and, if the NAS offers it, their load.
+
+        Without the load the containers still work: its sensors are then
+        unknown, and the failure is logged once.
+        """
+        try:
+            containers = await self.client.async_get_containers()
+            try:
+                resources = await self.client.async_get_container_resources()
+            except SynoCannotConnect:
+                raise
+            except SynoApiError as err:
+                if isinstance(err, SynoInvalidAuth) and not isinstance(
+                    err, SynoPermissionDenied
+                ):
+                    raise
+                resources = []
+                if not self._resources_reported:
+                    self._resources_reported = True
+                    _LOGGER.warning("Container Manager: load failed: %s", err)
+            else:
+                self._resources_reported = False
+        except SynoPermissionDenied as err:
+            # No new login: the permission has to be granted in DSM.
+            raise UpdateFailed(
+                f"The account lacks the permission for Container Manager: {err.detail}"
+            ) from err
+        except SynoInvalidAuth as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except SynoApiError as err:
+            raise UpdateFailed(str(err)) from err
+        data = SynoContainerData(
+            containers={container.name: container for container in containers},
+            resources={resource.name: resource for resource in resources},
+        )
+        _async_sync_child_devices(
+            self.hass,
+            self.config_entry.entry_id,
+            container_device_identifier(self.serial, "")[1],
+            {
+                container_device_identifier(self.serial, name): name
+                for name in data.containers
+            },
+        )
+        return data

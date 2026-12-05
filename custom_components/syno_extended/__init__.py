@@ -23,10 +23,12 @@ from .const import (
     CONF_API_GROUPS,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    GROUP_CONTAINER_MANAGER,
     GROUP_DOWNLOAD_STATION,
     GROUP_VIRTUAL_MACHINE_MANAGER,
 )
 from .coordinator import (
+    SynoContainerCoordinator,
     SynoDownloadCoordinator,
     SynoSystemCoordinator,
     SynoVmmCoordinator,
@@ -57,6 +59,8 @@ class SynoRuntimeData:
     vmm_coordinator: SynoVmmCoordinator | None = None
     # None if the group "download_station" is turned off.
     download_coordinator: SynoDownloadCoordinator | None = None
+    # None if the group "container_manager" is turned off.
+    container_coordinator: SynoContainerCoordinator | None = None
 
 
 type SynoExtendedConfigEntry = ConfigEntry[SynoRuntimeData]
@@ -118,6 +122,13 @@ async def async_setup_entry(
         )
         # Not required for the setup either.
         await download_coordinator.async_refresh()
+    container_coordinator: SynoContainerCoordinator | None = None
+    if GROUP_CONTAINER_MANAGER in api_groups:
+        container_coordinator = SynoContainerCoordinator(
+            hass, entry, client, info.serial, nas_device.id, interval
+        )
+        # Not required for the setup either.
+        await container_coordinator.async_refresh()
 
     entry.runtime_data = SynoRuntimeData(
         client=client,
@@ -125,6 +136,7 @@ async def async_setup_entry(
         api_groups=api_groups,
         vmm_coordinator=vmm_coordinator,
         download_coordinator=download_coordinator,
+        container_coordinator=container_coordinator,
     )
 
     # No update listener: the options flow (OptionsFlowWithReload) and the

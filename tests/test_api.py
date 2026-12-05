@@ -9,9 +9,14 @@ from homeassistant.core import HomeAssistant
 import pytest
 
 from custom_components.syno_extended.api import (
+    DOCKER_ACTION_TIMEOUT,
+    REQUEST_TIMEOUT,
     SynoApiClient,
     SynoApiError,
     SynoCannotConnect,
+    SynoContainer,
+    SynoContainerError,
+    SynoContainerResource,
     SynoDownloadCreateError,
     SynoDownloadInfo,
     SynoDownloadStatistic,
@@ -98,6 +103,7 @@ class FakeSession:
         self.calls: list[tuple[str, dict[str, Any], Any]] = []
         self.queries: list[dict[str, str] | None] = []
         self.methods: list[str] = []
+        self.timeouts: list[Any] = []
 
     def post(
         self,
@@ -111,6 +117,7 @@ class FakeSession:
         self.calls.append((str(url), {**data, **(params or {})}, ssl))
         self.queries.append(params)
         self.methods.append("POST")
+        self.timeouts.append(timeout)
         return self._respond()
 
     def get(self, url: Any, params: dict[str, Any], timeout: Any, ssl: Any) -> Any:
@@ -119,6 +126,7 @@ class FakeSession:
         session = {key: params[key] for key in ("_sid", "SynoToken") if key in params}
         self.queries.append(session or None)
         self.methods.append("GET")
+        self.timeouts.append(timeout)
         return self._respond()
 
     def _respond(self) -> Any:
@@ -166,7 +174,8 @@ async def test_system_info_logs_in_first() -> None:
             "SYNO.Virtualization.API.Guest.Action,SYNO.Virtualization.API.Host,"
             "SYNO.Virtualization.API.Storage,SYNO.DownloadStation.Info,"
             "SYNO.DownloadStation.Schedule,SYNO.DownloadStation.Statistic,"
-            "SYNO.DownloadStation.Task"
+            "SYNO.DownloadStation.Task,SYNO.Docker.Container,"
+            "SYNO.Docker.Container.Resource"
         ),
     }
     assert login[0] == "https://nas.local:5001/webapi/entry.cgi"
@@ -977,3 +986,114 @@ async def test_download_create_needs_version_3() -> None:
     with pytest.raises(SynoResponseError, match="needs version 3"):
         await client.async_create_download_task("https://example.com/file.iso")
     assert len(calls(client)) == 1
+
+
+DOCKER_API_INFO = {
+    "success": True,
+    "data": {
+        **API_INFO["data"],
+        **{
+            name: {"path": "entry.cgi", "requestFormat": "JSON", "maxVersion": 1}
+            for name in ("SYNO.Docker.Container", "SYNO.Docker.Container.Resource")
+        },
+    },
+}
+CONTAINER = {
+    "name": "pihole",
+    "id": "0123456789ab",
+    "image": "pihole/pihole:latest",
+    "status": "running",
+    "is_package": False,
+    "State": {"Status": "running", "Running": True},
+    "Labels": {"secret": "label"},
+}
+
+
+async def test_container_lists() -> None:
+    """Containers and their load are read; only harmless fields are kept."""
+    client = make_client(
+        DOCKER_API_INFO,
+        LOGIN,
+        ok(
+            containers=[
+                CONTAINER,
+                # The fine state of Docker wins over the coarse one of DSM.
+                {"name": "db", "status": "stopped", "State": {"Status": "exited"}},
+                # A state Docker does not know: the one of DSM.
+                {"name": "web", "status": "stopped", "State": {"Status": "odd"}},
+                {"name": "old", "status": "stopped"},
+                # Entries that cannot be read are skipped.
+                {"name": "", "status": "running"},
+                {"name": "no-status"},
+                "nonsense",
+            ]
+        ),
+        ok(
+            resources=[
+                {"name": "pihole", "cpu": 1.5, "memory": 52428800, "memoryPercent": 2},
+                {"name": "bare"},
+                {"cpu": 1},
+                7,
+            ]
+        ),
+    )
+    assert await client.async_get_containers() == [
+        SynoContainer(
+            name="pihole",
+            status="running",
+            image="pihole/pihole:latest",
+            is_package=False,
+        ),
+        SynoContainer(name="db", status="exited"),
+        SynoContainer(name="web", status="stopped"),
+        SynoContainer(name="old", status="stopped"),
+    ]
+    # The API takes JSON encoded values.
+    assert calls(client)[-1][1] == {
+        "api": "SYNO.Docker.Container",
+        "version": 1,
+        "method": "list",
+        "limit": "-1",
+        "offset": "0",
+        "type": '"all"',
+        "_sid": "session-1",
+        "SynoToken": "token-1",
+    }
+    assert await client.async_get_container_resources() == [
+        SynoContainerResource(
+            name="pihole", cpu=1.5, memory_bytes=52428800, memory_percent=2
+        ),
+        SynoContainerResource(name="bare"),
+    ]
+    assert calls(client)[-1][1]["api"] == "SYNO.Docker.Container.Resource"
+    assert calls(client)[-1][1]["method"] == "get"
+
+
+@pytest.mark.parametrize("data", [None, {}, {"containers": {}}, [CONTAINER]])
+async def test_container_list_invalid(data: Any) -> None:
+    """A response without a list of containers is an error."""
+    client = make_client(DOCKER_API_INFO, LOGIN, {"success": True, "data": data})
+    with pytest.raises(SynoResponseError):
+        await client.async_get_containers()
+
+
+async def test_container_action() -> None:
+    """Actions name the container and wait longer than other requests."""
+    client = make_client(DOCKER_API_INFO, LOGIN, {"success": True}, error(1301))
+    await client.async_container_action("pihole", "restart")
+    assert calls(client)[-1][1] == {
+        "api": "SYNO.Docker.Container",
+        "version": 1,
+        "method": "restart",
+        "name": '"pihole"',
+        "_sid": "session-1",
+        "SynoToken": "token-1",
+    }
+    timeouts = client._session.timeouts  # type: ignore[attr-defined]
+    assert timeouts == [REQUEST_TIMEOUT, REQUEST_TIMEOUT, DOCKER_ACTION_TIMEOUT]
+    with pytest.raises(SynoContainerError) as err:
+        await client.async_container_action("pihole", "start")
+    assert err.value.code == 1301
+    assert "pihole" not in str(err.value)
+    with pytest.raises(ValueError):
+        await client.async_container_action("pihole", "delete")

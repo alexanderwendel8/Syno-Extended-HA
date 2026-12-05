@@ -23,10 +23,13 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import SynoExtendedConfigEntry
 from .api import (
+    DOCKER_CONTAINER_STATES,
     DS_TASK_STATES,
     VMM_GUEST_STATES,
     VMM_HOST_STATES,
     VMM_STORAGE_STATES,
+    SynoContainer,
+    SynoContainerResource,
     SynoSystemInfo,
     SynoVmGuest,
     SynoVmHost,
@@ -34,10 +37,12 @@ from .api import (
 )
 from .coordinator import SynoDownloadData
 from .entity import (
+    SynoContainerEntity,
     SynoDownloadEntity,
     SynoSystemEntity,
     SynoVmEntity,
     SynoVmmObjectEntity,
+    async_add_object_entities,
     async_add_vmm_entities,
 )
 
@@ -358,6 +363,62 @@ DOWNLOAD_SENSORS: tuple[SynoDownloadSensorDescription, ...] = (
 )
 
 
+@dataclass(frozen=True, kw_only=True)
+class SynoContainerSensorDescription(SensorEntityDescription):
+    """Describes a sensor of a container.
+
+    ``value_fn`` gets the container and its load; the load is None while the
+    container does not run or the NAS did not report it.
+    """
+
+    value_fn: Callable[
+        [SynoContainer, SynoContainerResource | None], float | str | None
+    ]
+
+
+CONTAINER_SENSORS: tuple[SynoContainerSensorDescription, ...] = (
+    SynoContainerSensorDescription(
+        key="status",
+        translation_key="container_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(DOCKER_CONTAINER_STATES),
+        value_fn=lambda container, _: container.status,
+    ),
+    SynoContainerSensorDescription(
+        key="image",
+        translation_key="container_image",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda container, _: container.image,
+    ),
+    SynoContainerSensorDescription(
+        key="cpu_usage",
+        translation_key="container_cpu_usage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        value_fn=lambda _, resource: resource.cpu if resource else None,
+    ),
+    SynoContainerSensorDescription(
+        key="memory_used",
+        translation_key="container_memory_used",
+        device_class=SensorDeviceClass.DATA_SIZE,
+        native_unit_of_measurement=UnitOfInformation.BYTES,
+        suggested_unit_of_measurement=UnitOfInformation.MEBIBYTES,
+        suggested_display_precision=0,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda _, resource: resource.memory_bytes if resource else None,
+    ),
+    SynoContainerSensorDescription(
+        key="memory_usage",
+        translation_key="container_memory_usage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        value_fn=lambda _, resource: resource.memory_percent if resource else None,
+    ),
+)
+
+
 def _enum_value[T: (float, str, None)](
     description: SensorEntityDescription, value: T
 ) -> T | None:
@@ -382,6 +443,21 @@ async def async_setup_entry(
         async_add_entities(
             SynoDownloadSensor(download, description)
             for description in DOWNLOAD_SENSORS
+        )
+
+    if (containers := entry.runtime_data.container_coordinator) is not None:
+        entry.async_on_unload(
+            async_add_object_entities(
+                containers,
+                async_add_entities,
+                lambda data: data.containers,
+                lambda name: (
+                    SynoContainerSensor(
+                        containers, containers.data.containers[name], description
+                    )
+                    for description in CONTAINER_SENSORS
+                ),
+            )
         )
 
     if (vmm := entry.runtime_data.vmm_coordinator) is None:
@@ -473,3 +549,22 @@ class SynoDownloadSensor(SynoDownloadEntity, SensorEntity):
         if (data := self.coordinator.data) is None:
             return None
         return self.entity_description.value_fn(data)
+
+
+class SynoContainerSensor(SynoContainerEntity, SensorEntity):
+    """A sensor of a container."""
+
+    entity_description: SynoContainerSensorDescription
+
+    @property
+    def native_value(self) -> float | str | None:
+        """Return the value from the latest update."""
+        if (container := self.container) is None:
+            return None
+        description = self.entity_description
+        return _enum_value(
+            description,
+            description.value_fn(
+                container, self.coordinator.data.resources.get(container.name)
+            ),
+        )

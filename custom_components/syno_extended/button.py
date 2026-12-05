@@ -5,12 +5,22 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
+from homeassistant.components.button import (
+    ButtonDeviceClass,
+    ButtonEntity,
+    ButtonEntityDescription,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import SynoExtendedConfigEntry
-from .entity import SynoDownloadEntity, SynoVmEntity, async_add_vmm_entities
+from .entity import (
+    SynoContainerEntity,
+    SynoDownloadEntity,
+    SynoVmEntity,
+    async_add_object_entities,
+    async_add_vmm_entities,
+)
 
 # Actions go to the NAS one at a time.
 PARALLEL_UPDATES = 1
@@ -18,6 +28,11 @@ PARALLEL_UPDATES = 1
 VM_FORCE_POWER_OFF = ButtonEntityDescription(
     key="force_power_off",
     translation_key="vm_force_power_off",
+)
+CONTAINER_RESTART = ButtonEntityDescription(
+    key="restart",
+    translation_key="container_restart",
+    device_class=ButtonDeviceClass.RESTART,
 )
 
 
@@ -70,6 +85,20 @@ async def async_setup_entry(
             for description in DOWNLOAD_BUTTONS
         )
 
+    if (containers := entry.runtime_data.container_coordinator) is not None:
+        entry.async_on_unload(
+            async_add_object_entities(
+                containers,
+                async_add_entities,
+                lambda data: data.containers,
+                lambda name: (
+                    SynoContainerRestartButton(
+                        containers, containers.data.containers[name], CONTAINER_RESTART
+                    ),
+                ),
+            )
+        )
+
     if (vmm := entry.runtime_data.vmm_coordinator) is None:
         return
     entry.async_on_unload(
@@ -92,6 +121,14 @@ class SynoVmForcePowerOffButton(SynoVmEntity, ButtonEntity):
     async def async_press(self) -> None:
         """Force power off the machine."""
         await self._async_guest_action("poweroff")
+
+
+class SynoContainerRestartButton(SynoContainerEntity, ButtonEntity):
+    """Restarts a container."""
+
+    async def async_press(self) -> None:
+        """Restart the container."""
+        await self._async_container_action("restart")
 
 
 class SynoDownloadTasksButton(SynoDownloadEntity, ButtonEntity):

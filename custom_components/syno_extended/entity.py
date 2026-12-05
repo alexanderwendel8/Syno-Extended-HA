@@ -15,7 +15,10 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import (
+    DOCKER_ERROR_START_FAILED,
     SynoApiError,
+    SynoContainer,
+    SynoContainerError,
     SynoDownloadTaskError,
     SynoSystemInfo,
     SynoVmGuest,
@@ -25,15 +28,19 @@ from .api import (
 )
 from .const import DOMAIN
 from .coordinator import (
+    SynoContainerCoordinator,
+    SynoContainerData,
     SynoDownloadCoordinator,
     SynoSystemCoordinator,
     SynoVmmCoordinator,
     SynoVmmData,
+    container_device_identifier,
     vm_device_identifier,
 )
 
 MANUFACTURER = "Synology"
 VM_MODEL = "Virtual machine"
+CONTAINER_MODEL = "Container"
 
 # Home Assistant 2026.8+ links child devices by the parent's registry ID
 # (`via_device_id`); `via_device` (parent identifier) is deprecated there and
@@ -80,20 +87,23 @@ class SynoSystemEntity(CoordinatorEntity[SynoSystemCoordinator]):
         self._attr_device_info = nas_device_info(info, coordinator.config_entry.title)
 
 
+def _via_nas(
+    coordinator: SynoVmmCoordinator | SynoContainerCoordinator,
+) -> dict[str, Any]:
+    """Return the link of a child device to the NAS device."""
+    if SUPPORTS_VIA_DEVICE_ID:
+        return {"via_device_id": coordinator.nas_device_id}
+    return {"via_device": (DOMAIN, coordinator.serial)}
+
+
 def vm_device_info(coordinator: SynoVmmCoordinator, guest: SynoVmGuest) -> DeviceInfo:
     """Return the device info of a virtual machine, below the NAS device."""
-    if SUPPORTS_VIA_DEVICE_ID:
-        via: dict[str, str | tuple[str, str]] = {
-            "via_device_id": coordinator.nas_device_id
-        }
-    else:
-        via = {"via_device": (DOMAIN, coordinator.serial)}
     return DeviceInfo(
         identifiers={vm_device_identifier(coordinator.serial, guest.id)},
         name=guest.name,
         manufacturer=MANUFACTURER,
         model=VM_MODEL,
-        **via,
+        **_via_nas(coordinator),
     )
 
 
@@ -200,15 +210,16 @@ class SynoVmmObjectEntity[T: (SynoVmHost, SynoVmStorage)](
 
 
 @callback
-def async_add_vmm_entities(
-    coordinator: SynoVmmCoordinator,
+def async_add_object_entities[T: (SynoVmmData, SynoContainerData)](
+    coordinator: SynoVmmCoordinator | SynoContainerCoordinator,
     async_add_entities: AddConfigEntryEntitiesCallback,
-    get_ids: Callable[[SynoVmmData], Iterable[str]],
+    get_ids: Callable[[T], Iterable[str]],
     create: Callable[[str], Iterable[Entity]],
 ) -> Callable[[], None]:
-    """Add entities for objects of Virtual Machine Manager as they appear.
+    """Add entities for objects of an API group as they appear.
 
-    ``create`` returns the entities of one object (machine, host or storage).
+    ``create`` returns the entities of one object (machine, host, storage or
+    container).
     Entities of objects that are no longer reported are removed, so the object
     gets new entities if it shows up again. Returns the function that stops
     the tracking; pass it to ``entry.async_on_unload``.
@@ -235,6 +246,10 @@ def async_add_vmm_entities(
 
     _async_update()
     return coordinator.async_add_listener(_async_update)
+
+
+# Name used by the platforms of Virtual Machine Manager.
+async_add_vmm_entities = async_add_object_entities
 
 
 class SynoDownloadEntity(CoordinatorEntity[SynoDownloadCoordinator]):
@@ -275,5 +290,64 @@ class SynoDownloadEntity(CoordinatorEntity[SynoDownloadCoordinator]):
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="download_request_failed",
+            ) from err
+        await self.coordinator.async_refresh_after_change()
+
+
+class SynoContainerEntity(CoordinatorEntity[SynoContainerCoordinator]):
+    """Entity of a container; each container is a device of its own."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: SynoContainerCoordinator,
+        container: SynoContainer,
+        description: EntityDescription,
+    ) -> None:
+        """Initialize the entity."""
+        super().__init__(coordinator)
+        self.entity_description = description
+        self._name = container.name
+        self._attr_unique_id = (
+            f"{coordinator.serial}_container_{container.name}_{description.key}"
+        )
+        self._attr_device_info = DeviceInfo(
+            identifiers={container_device_identifier(coordinator.serial, self._name)},
+            name=container.name,
+            manufacturer=MANUFACTURER,
+            model=CONTAINER_MODEL,
+            **_via_nas(coordinator),
+        )
+
+    @property
+    def container(self) -> SynoContainer | None:
+        """Return the container, None if it is no longer reported."""
+        return self.coordinator.data.containers.get(self._name)
+
+    @property
+    def available(self) -> bool:
+        """Return whether the last update worked and listed the container."""
+        return super().available and self.container is not None
+
+    async def _async_container_action(self, action: str) -> None:
+        """Run an action of the container and fetch its new state."""
+        try:
+            await self.coordinator.client.async_container_action(self._name, action)
+        except SynoContainerError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key=(
+                    "container_start_failed"
+                    if err.code == DOCKER_ERROR_START_FAILED
+                    else "container_refused"
+                ),
+                translation_placeholders={"name": self._name, "code": str(err.code)},
+            ) from err
+        except SynoApiError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="container_request_failed",
+                translation_placeholders={"name": self._name},
             ) from err
         await self.coordinator.async_refresh_after_change()

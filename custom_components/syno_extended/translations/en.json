@@ -214,6 +214,30 @@
       },
       "download_version": {
         "name": "Download Station version"
+      },
+      "container_status": {
+        "name": "Status",
+        "state": {
+          "running": "Running",
+          "exited": "Exited",
+          "restarting": "Restarting",
+          "paused": "Paused",
+          "created": "Created",
+          "dead": "Dead",
+          "stopped": "Stopped"
+        }
+      },
+      "container_image": {
+        "name": "Image"
+      },
+      "container_cpu_usage": {
+        "name": "CPU usage"
+      },
+      "container_memory_used": {
+        "name": "Memory used"
+      },
+      "container_memory_usage": {
+        "name": "Memory usage"
       }
     },
     "switch": {
@@ -222,6 +246,9 @@
       },
       "download_schedule": {
         "name": "Download Station schedule"
+      },
+      "container_running": {
+        "name": "Running"
       }
     },
     "button": {
@@ -233,6 +260,9 @@
       },
       "download_resume_all": {
         "name": "Download Station resume all"
+      },
+      "container_restart": {
+        "name": "Restart"
       }
     },
     "select": {
@@ -250,7 +280,8 @@
     "api_groups": {
       "options": {
         "download_station": "Download Station",
-        "virtual_machine_manager": "Virtual Machine Manager"
+        "virtual_machine_manager": "Virtual Machine Manager",
+        "container_manager": "Container Manager"
       }
     }
   },
@@ -290,6 +321,15 @@
     },
     "download_entry_ambiguous": {
       "message": "More than one NAS with Download Station: select the NAS."
+    },
+    "container_start_failed": {
+      "message": "{name} could not be started (error code {code})."
+    },
+    "container_refused": {
+      "message": "Container Manager rejected the action for {name} (error code {code})."
+    },
+    "container_request_failed": {
+      "message": "The action for {name} could not be sent to the NAS."
     }
   },
   "services": {

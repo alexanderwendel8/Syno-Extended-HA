@@ -73,6 +73,25 @@ async def async_get_config_entry_diagnostics(
                 ),
             }
         ),
+        # Only states: names and images of containers can be personal.
+        "container_coordinator": (
+            None
+            if (containers := entry.runtime_data.container_coordinator) is None
+            else {
+                "last_update_success": containers.last_update_success,
+                **(
+                    {}
+                    if containers.data is None
+                    else {
+                        "container_states": sorted(
+                            container.status
+                            for container in containers.data.containers.values()
+                        ),
+                        "resource_count": len(containers.data.resources),
+                    }
+                ),
+            }
+        ),
         "system_coordinator": {
             "last_update_success": coordinator.last_update_success,
             "model": info.model,

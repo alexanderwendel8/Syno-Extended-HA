@@ -369,6 +369,7 @@ async def test_user_flow_api_groups(
     assert set(mock_api["available_apis"].await_args.args[0]) == {
         DOWNLOAD_STATION_API,
         VMM_API,
+        "SYNO.Docker.Container",
     }
 
     result = await hass.config_entries.flow.async_configure(
