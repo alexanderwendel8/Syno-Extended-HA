@@ -9,7 +9,7 @@ All notable changes to this integration. New entries first go under
 
 ### New
 
-- API group **Container Manager** (selectable, **not yet checked on any NAS**): every
+- API group **Container Manager** (selectable, **checked on a DS718+ with one container**): every
   container is a device below the NAS with the sensors Status, CPU usage, Memory used,
   Memory usage and Image, the switch *Running* (start and stop) and the button *Restart*.
   There is no official API documentation for Container Manager; the integration uses

@@ -9,7 +9,7 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ### Neu
 
-- API-Gruppe **Container Manager** (wählbar, **noch an keinem NAS geprüft**): jeder
+- API-Gruppe **Container Manager** (wählbar, **an einer DS718+ mit einem Container geprüft**): jeder
   Container ist ein Gerät unterhalb des NAS mit den Sensoren Status, CPU-Auslastung,
   Belegter Arbeitsspeicher, Arbeitsspeicherauslastung und Image, dem Schalter *Gestartet*
   (Starten und Stoppen) und dem Knopf *Neu starten*. Für Container Manager gibt es keine

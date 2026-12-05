@@ -17,7 +17,7 @@ Custom Integration für Home Assistant, die ein Synology NAS über die
 - **Virtual Machine Manager** (wählbar): jede virtuelle Maschine als Gerät mit Status,
   Schalter zum Ein- und Ausschalten, Knopf *Ausschalten erzwingen* und Auswahl
   *Autostart*, dazu Hosts und Speicher des Clusters mit Auslastung
-- **Container Manager** (wählbar, **noch an keinem NAS geprüft**): jeder Container als
+- **Container Manager** (wählbar): jeder Container als
   Gerät mit Status, CPU- und Arbeitsspeicherauslastung, Schalter zum Starten und Stoppen
   und Knopf *Neu starten*
 
@@ -28,18 +28,20 @@ Getestet an einem Gerät:
 | Umgebung | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.1.0 (Abfragen); Schalter, Knöpfe und Aktion mit der im Code gleichen Vorabversion 0.0.1b9 |
-| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 mit zwei Aufgaben |
+| Syno Extended | 0.1.0 (Abfragen); Schalter, Knöpfe und Aktion mit der im Code gleichen Vorabversion 0.0.1b9; Container Manager mit der Vorabversion 0.2.0b1 |
+| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 mit zwei Aufgaben, Container Manager mit einem Container |
 
 Geprüft sind Einrichtung, Systemsensoren, die Entitäten für Virtual Machine Manager,
 Einschalten, *Ausschalten erzwingen* und die Auswahl *Autostart* (Aus, Letzter Zustand),
 dazu von Download Station die Abfragen, der Schalter *Zeitplan*, die Aktion
 *Download hinzufügen* mit einer HTTPS-Adresse, die Knöpfe *alle pausieren* und
 *alle fortsetzen* sowie die Zählung von bis zu zwei Aufgaben (wartend, pausiert, lädt,
-abgeschlossen).
+abgeschlossen), und von Container Manager die Abfragen eines Containers, der Schalter
+*Gestartet* (Stoppen und Starten) und der Knopf *Neu starten*.
 Nicht geprüft sind 2-Faktor-Authentifizierung sowie von Download Station die Zustände
-„Seeding“ und „Fehler“ und andere Adressarten als HTTPS. Die API-Gruppe Container Manager
-ist noch an keinem NAS geprüft.
+„Seeding“ und „Fehler“ und andere Adressarten als HTTPS, von Container Manager andere
+Zustände als „Läuft“ und „Beendet“, mehrere Container, abgelehnte Aktionen und ein Konto
+ohne Administratorrechte.
 
 ## Voraussetzungen
 
@@ -83,7 +85,7 @@ erscheint bei *Neu konfigurieren*, vorbelegt mit der bisherigen Auswahl.
 
 | API-Gruppe | Paket | Stand |
 |---|---|---|
-| Container Manager | Container Manager (früher Docker) | Entitäten siehe [Container Manager](#container-manager); noch an keinem NAS geprüft |
+| Container Manager | Container Manager (früher Docker) | Entitäten siehe [Container Manager](#container-manager) |
 | Download Station | Download Station | Entitäten siehe [Download Station](#download-station) |
 | Virtual Machine Manager | Virtual Machine Manager | Entitäten siehe [Virtual Machine Manager](#virtual-machine-manager) |
 
@@ -162,8 +164,8 @@ mit dem Fehlercode an, zum Beispiel zu wenig Arbeitsspeicher auf dem Host.
 
 ### Container Manager
 
-Nur mit eingeschalteter API-Gruppe *Container Manager*. **Diese Gruppe ist noch an keinem
-NAS geprüft.** Für Container Manager hat Synology keine API-Dokumentation veröffentlicht;
+Nur mit eingeschalteter API-Gruppe *Container Manager*. **Abfragen, Schalter und Knopf sind an
+einer DS718+ mit einem Container geprüft (siehe „Getestete Geräte“).** Für Container Manager hat Synology keine API-Dokumentation veröffentlicht;
 die Integration nutzt die Schnittstelle, die auch die Oberfläche von DSM verwendet
 (`SYNO.Docker.Container`, siehe
 [`docs/synology/container-manager-api.md`](docs/synology/container-manager-api.md)). Sie
@@ -179,9 +181,9 @@ Umgebungsvariablen, Befehle und Labels der Container liest die Integration nicht
 | Entität | Typ | Hinweis |
 |---|---|---|
 | Status | Sensor | Läuft, Beendet, Startet neu, Pausiert, Erstellt, Defekt oder Gestoppt |
-| CPU-Auslastung | Sensor | in %; unbekannt, solange der Container nicht läuft |
-| Belegter Arbeitsspeicher | Sensor | Anzeige in MiB; unbekannt, solange der Container nicht läuft |
-| Arbeitsspeicherauslastung | Sensor | in %; unbekannt, solange der Container nicht läuft |
+| CPU-Auslastung | Sensor | in %; 0, solange der Container nicht läuft |
+| Belegter Arbeitsspeicher | Sensor | Anzeige in MiB; 0, solange der Container nicht läuft |
+| Arbeitsspeicherauslastung | Sensor | in %; 0, solange der Container nicht läuft |
 | Image | Sensor (Diagnose) | z. B. `pihole/pihole:latest` |
 | Gestartet | Schalter | startet und stoppt den Container |
 | Neu starten | Knopf | startet den Container neu |
