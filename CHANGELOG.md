@@ -44,6 +44,13 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
   gesamt**, **CPU-Threads gesamt**) und je Speicher (**Host**, **Volume**).
 - Virtual Machine Manager: Auslastung in Prozent je Host (**Arbeitsspeicher-Auslastung**,
   **CPU-Threads-Auslastung**) und je Speicher (**Belegung**).
+- API-Gruppe **Download Station** nach der offiziellen „Download Station Web API“: am
+  NAS-Gerät die Sensoren **Download-Geschwindigkeit**, **Upload-Geschwindigkeit**,
+  **Aufgaben** (gesamt, aktiv, pausiert, abgeschlossen, im Seeding, mit Fehler) und
+  **Version**, die Knöpfe **alle pausieren** und **alle fortsetzen** sowie der Schalter
+  **Zeitplan** (nur mit einem Konto, das Download Station verwalten darf). Titel, Adressen
+  und Besitzer der Aufgaben werden nicht ausgelesen. **Bisher nur mit automatischen Tests
+  geprüft, noch nicht an einem echten NAS.**
 
 ### Einrichtung
 
@@ -53,7 +60,7 @@ Grundgerüst der Integration, übernommen aus dem Aufbau von UniFi Network Exten
 - Neuer Schritt **API-Gruppen** nach erfolgreicher Anmeldung, bei der Ersteinrichtung und
   bei *Neu konfigurieren*: Die Gruppen **Download Station** und **Virtual Machine Manager**
   lassen sich an- oder abwählen. Angeboten werden nur Gruppen, deren Paket auf dem NAS
-  installiert ist. Für Download Station gibt es noch keine Entitäten.
+  installiert ist.
 
 ### Behoben
 

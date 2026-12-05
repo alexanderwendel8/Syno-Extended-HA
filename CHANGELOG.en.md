@@ -43,6 +43,12 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
   memory**, **total CPU threads**) and per storage (**host**, **volume**).
 - Virtual Machine Manager: usage in percent per host (**memory usage**,
   **CPU threads usage**) and per storage (**usage**).
+- API group **Download Station** based on the official "Download Station Web API": on the
+  NAS device the sensors **download speed**, **upload speed**, **tasks** (total, active,
+  paused, finished, seeding, with error) and **version**, the buttons **pause all** and
+  **resume all** and the switch **schedule** (only with an account that may manage
+  Download Station). Titles, addresses and owners of the tasks are not read. **So far
+  only checked with automated tests, not yet on a real NAS.**
 
 ### Setup
 
@@ -52,7 +58,6 @@ Skeleton of the integration, taken over from the structure of UniFi Network Exte
 - New step **API groups** after a successful login, during initial setup and with
   *Reconfigure*: the groups **Download Station** and **Virtual Machine Manager** can be
   turned on or off. Only groups whose package is installed on the NAS are offered.
-  There are no entities for Download Station yet.
 
 ### Fixed
 

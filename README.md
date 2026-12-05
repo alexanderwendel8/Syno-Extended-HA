@@ -25,12 +25,12 @@ Getestet mit einer Vorabversion an einem Gerät:
 | Umgebung | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.0.1b3 (Vorabversion) |
+| Syno Extended | 0.0.1b5 (Vorabversion) |
 | Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine |
 
 Geprüft sind Einrichtung, Systemsensoren, die Entitäten für Virtual Machine Manager,
-Einschalten und *Ausschalten erzwingen*. Nicht geprüft sind 2-Faktor-Authentifizierung,
-die Auswahl *Autostart* und Download Station (noch ohne Entitäten).
+Einschalten, *Ausschalten erzwingen* und die Auswahl *Autostart* (Aus, Letzter Zustand).
+Nicht geprüft sind 2-Faktor-Authentifizierung und Download Station.
 
 ## Voraussetzungen
 
@@ -74,7 +74,7 @@ erscheint bei *Neu konfigurieren*, vorbelegt mit der bisherigen Auswahl.
 
 | API-Gruppe | Paket | Stand |
 |---|---|---|
-| Download Station | Download Station | wählbar, noch keine Entitäten |
+| Download Station | Download Station | Entitäten siehe [Download Station](#download-station) |
 | Virtual Machine Manager | Virtual Machine Manager | Entitäten siehe [Virtual Machine Manager](#virtual-machine-manager) |
 
 Die allgemeinen Systeminformationen (Modell, Seriennummer, DSM-Version, Temperatur)
@@ -149,6 +149,34 @@ Wird eine virtuelle Maschine in Virtual Machine Manager gelöscht, verschwindet 
 mit allen Entitäten; wird sie umbenannt, ändert sich der Gerätename (ein selbst vergebener
 Name bleibt). Lehnt Virtual Machine Manager eine Aktion ab, zeigt Home Assistant den Grund
 mit dem Fehlercode an, zum Beispiel zu wenig Arbeitsspeicher auf dem Host.
+
+### Download Station
+
+Nur mit eingeschalteter API-Gruppe *Download Station*. Grundlage ist die offizielle
+„Download Station Web API“ von Synology. **Bisher nur mit automatischen Tests geprüft,
+noch nicht an einem echten NAS.**
+
+Alle Entitäten gehören zum NAS-Gerät. Gezählt werden die Aufgaben, die das DSM-Konto in
+Download Station sieht. Titel, Adressen und Besitzer der Aufgaben liest die Integration
+nicht aus.
+
+| Entität | Typ | Hinweis |
+|---|---|---|
+| Download Station Download-Geschwindigkeit | Sensor | alle Aufgaben zusammen, ohne eMule; Anzeige in MB/s |
+| Download Station Upload-Geschwindigkeit | Sensor | alle Aufgaben zusammen, ohne eMule; Anzeige in MB/s |
+| Download Station Aufgaben | Sensor | Anzahl aller Aufgaben |
+| Download Station aktive Aufgaben | Sensor | wartend, ladend, wird abgeschlossen, Hash-Prüfung, wird entpackt |
+| Download Station pausierte Aufgaben | Sensor | Anzahl |
+| Download Station abgeschlossene Aufgaben | Sensor | Anzahl |
+| Download Station Aufgaben im Seeding | Sensor | Anzahl |
+| Download Station Aufgaben mit Fehler | Sensor | Anzahl, z. B. defekter Link oder volles Laufwerk |
+| Download Station Version | Sensor (Diagnose) | z. B. `3.2-2269` |
+| Download Station alle pausieren | Knopf | pausiert alle wartenden, ladenden und seedenden Aufgaben |
+| Download Station alle fortsetzen | Knopf | setzt alle pausierten Aufgaben fort |
+| Download Station Zeitplan | Schalter (Konfiguration) | schaltet den Download-Zeitplan ein oder aus; nur mit einem Konto, das Download Station verwalten darf |
+
+Lehnt Download Station eine Aktion für einzelne Aufgaben ab, zeigt Home Assistant die
+Anzahl und den Fehlercode an.
 
 ## Symbole
 

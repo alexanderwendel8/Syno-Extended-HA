@@ -12,18 +12,28 @@ from custom_components.syno_extended.api import (
     VMM_HOST_STATES,
     VMM_STORAGE_STATES,
 )
-from custom_components.syno_extended.button import VM_FORCE_POWER_OFF
+from custom_components.syno_extended.button import (
+    DOWNLOAD_BUTTONS,
+    VM_FORCE_POWER_OFF,
+)
 from custom_components.syno_extended.const import API_GROUPS
 from custom_components.syno_extended.select import VM_AUTOSTART
 from custom_components.syno_extended.sensor import (
+    DOWNLOAD_SENSORS,
     SYSTEM_SENSORS,
     VM_SENSORS,
     VMM_HOST_SENSORS,
     VMM_STORAGE_SENSORS,
 )
-from custom_components.syno_extended.switch import VM_POWER
+from custom_components.syno_extended.switch import DOWNLOAD_SCHEDULE, VM_POWER
 
-ALL_SENSORS = (*SYSTEM_SENSORS, *VM_SENSORS, *VMM_HOST_SENSORS, *VMM_STORAGE_SENSORS)
+ALL_SENSORS = (
+    *SYSTEM_SENSORS,
+    *VM_SENSORS,
+    *VMM_HOST_SENSORS,
+    *VMM_STORAGE_SENSORS,
+    *DOWNLOAD_SENSORS,
+)
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "syno_extended"
 LANGUAGES = ("strings.json", "translations/de.json", "translations/en.json")
@@ -91,9 +101,39 @@ def test_vmm_translations() -> None:
         for description in (*VMM_HOST_SENSORS, *VMM_STORAGE_SENSORS):
             assert "{name}" in entity["sensor"][description.translation_key]["name"]
         reasons = {*VMM_ERRORS.values(), "unknown", "request_failed"}
-        assert set(strings["exceptions"]) == {f"vmm_{reason}" for reason in reasons}
-        for message in strings["exceptions"].values():
-            assert "{name}" in message["message"]
+        messages = {
+            key: message["message"]
+            for key, message in strings["exceptions"].items()
+            if key.startswith("vmm_")
+        }
+        assert set(messages) == {f"vmm_{reason}" for reason in reasons}
+        for message in messages.values():
+            assert "{name}" in message
+
+
+def test_download_station_translations() -> None:
+    """Switch, buttons and error messages of Download Station are translated."""
+    icons = json.loads((COMPONENT / "icons.json").read_text())["entity"]
+    descriptions = (("switch", DOWNLOAD_SCHEDULE),) + tuple(
+        ("button", description) for description in DOWNLOAD_BUTTONS
+    )
+    for platform, description in descriptions:
+        assert icons[platform][description.translation_key]["default"].startswith(
+            "mdi:"
+        )
+    for language in LANGUAGES:
+        strings = json.loads((COMPONENT / language).read_text(encoding="utf-8"))
+        for platform, description in descriptions:
+            name = strings["entity"][platform][description.translation_key]["name"]
+            # Entities of the NAS: the name tells that it is Download Station.
+            assert name.startswith("Download Station ")
+        for description in DOWNLOAD_SENSORS:
+            name = strings["entity"]["sensor"][description.translation_key]["name"]
+            assert name.startswith("Download Station ")
+        exceptions = strings["exceptions"]
+        assert "{count}" in exceptions["download_tasks_refused"]["message"]
+        assert "{codes}" in exceptions["download_tasks_refused"]["message"]
+        assert exceptions["download_request_failed"]["message"]
 
 
 def test_api_groups_are_translated() -> None:

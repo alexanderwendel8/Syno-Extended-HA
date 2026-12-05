@@ -21,6 +21,9 @@ from .api import (
     SynoApiClient,
     SynoApiError,
     SynoCannotConnect,
+    SynoDownloadInfo,
+    SynoDownloadStatistic,
+    SynoDownloadTask,
     SynoInvalidAuth,
     SynoSystemInfo,
     SynoVmGuest,
@@ -34,9 +37,10 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-# A virtual machine needs a moment to change its state after a request: fetch
-# the data once more after this many seconds instead of at the next interval.
-VMM_FOLLOW_UP_SECONDS = 10
+# A virtual machine or download task needs a moment to change its state after
+# a request: fetch the data once more after this many seconds instead of at
+# the next interval.
+FOLLOW_UP_SECONDS = 10
 
 
 class SynoSystemCoordinator(DataUpdateCoordinator[SynoSystemInfo]):
@@ -88,10 +92,39 @@ class SynoVmmData:
     failed: dict[str, str] = field(default_factory=dict)
 
 
-class SynoVmmCoordinator(DataUpdateCoordinator[SynoVmmData]):
-    """Polls Virtual Machine Manager (API group ``virtual_machine_manager``)."""
+class SynoGroupCoordinator[T](DataUpdateCoordinator[T]):
+    """Base of the coordinators of API groups whose entities change the NAS."""
 
     config_entry: SynoExtendedConfigEntry
+    _cancel_follow_up: CALLBACK_TYPE | None = None
+
+    async def async_refresh_after_change(self) -> None:
+        """Fetch the data now and once more shortly after a change request.
+
+        Right after the request the NAS often still reports the old state.
+        """
+        await self.async_request_refresh()
+        if self._cancel_follow_up:
+            self._cancel_follow_up()
+
+        async def _refresh(_now: object) -> None:
+            self._cancel_follow_up = None
+            await self.async_request_refresh()
+
+        self._cancel_follow_up = async_call_later(
+            self.hass, FOLLOW_UP_SECONDS, _refresh
+        )
+
+    async def async_shutdown(self) -> None:
+        """Cancel a pending follow-up when the entry is unloaded."""
+        if self._cancel_follow_up:
+            self._cancel_follow_up()
+            self._cancel_follow_up = None
+        await super().async_shutdown()
+
+
+class SynoVmmCoordinator(SynoGroupCoordinator[SynoVmmData]):
+    """Polls Virtual Machine Manager (API group ``virtual_machine_manager``)."""
 
     def __init__(
         self,
@@ -117,31 +150,6 @@ class SynoVmmCoordinator(DataUpdateCoordinator[SynoVmmData]):
         # Lists whose failure is already in the log, so that it is logged once
         # and not at every update.
         self._reported: set[str] = set()
-        self._cancel_follow_up: CALLBACK_TYPE | None = None
-
-    async def async_refresh_after_change(self) -> None:
-        """Fetch the data now and once more shortly after a change request.
-
-        Right after the request the NAS often still reports the old state.
-        """
-        await self.async_request_refresh()
-        if self._cancel_follow_up:
-            self._cancel_follow_up()
-
-        async def _refresh(_now: object) -> None:
-            self._cancel_follow_up = None
-            await self.async_request_refresh()
-
-        self._cancel_follow_up = async_call_later(
-            self.hass, VMM_FOLLOW_UP_SECONDS, _refresh
-        )
-
-    async def async_shutdown(self) -> None:
-        """Cancel a pending follow-up when the entry is unloaded."""
-        if self._cancel_follow_up:
-            self._cancel_follow_up()
-            self._cancel_follow_up = None
-        await super().async_shutdown()
 
     async def _async_update_data(self) -> SynoVmmData:
         """Fetch virtual machines, hosts and storages, one after the other.
@@ -215,3 +223,58 @@ class SynoVmmCoordinator(DataUpdateCoordinator[SynoVmmData]):
                 registry.async_remove_device(device.id)
             elif device.name != guest.name:
                 registry.async_update_device(device.id, name=guest.name)
+
+
+@dataclass(frozen=True, slots=True)
+class SynoDownloadData:
+    """State of Download Station."""
+
+    info: SynoDownloadInfo
+    statistic: SynoDownloadStatistic
+    tasks: tuple[SynoDownloadTask, ...]
+    # None if the account does not manage Download Station or the NAS does
+    # not report it.
+    schedule_enabled: bool | None = None
+
+
+class SynoDownloadCoordinator(SynoGroupCoordinator[SynoDownloadData]):
+    """Polls Download Station (API group ``download_station``)."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: SynoExtendedConfigEntry,
+        client: SynoApiClient,
+        serial: str,
+        interval: int,
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} {entry.title} Download Station",
+            update_interval=timedelta(seconds=interval),
+        )
+        self.client = client
+        self.serial = serial
+
+    async def _async_update_data(self) -> SynoDownloadData:
+        """Fetch version, speeds, tasks and, for a manager, the schedule."""
+        try:
+            info = await self.client.async_get_download_info()
+            return SynoDownloadData(
+                info=info,
+                statistic=await self.client.async_get_download_statistic(),
+                tasks=tuple(await self.client.async_get_download_tasks()),
+                # "admin only": not asked for with another account.
+                schedule_enabled=(
+                    await self.client.async_get_download_schedule()
+                    if info.is_manager
+                    else None
+                ),
+            )
+        except SynoInvalidAuth as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except SynoApiError as err:
+            raise UpdateFailed(str(err)) from err

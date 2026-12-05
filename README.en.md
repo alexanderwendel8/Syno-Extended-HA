@@ -25,12 +25,12 @@ Tested with a pre-release on one device:
 | Environment | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.0.1b3 (pre-release) |
+| Syno Extended | 0.0.1b5 (pre-release) |
 | Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine |
 
-Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on
-and *Force power off*. Not checked are 2-factor authentication, the *Autostart* select and
-Download Station (no entities yet).
+Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on,
+*Force power off* and the *Autostart* select (Off, Last state).
+Not checked are 2-factor authentication and Download Station.
 
 ## Requirements
 
@@ -73,7 +73,7 @@ appears with *Reconfigure*, pre-filled with the previous choice.
 
 | API group | Package | State |
 |---|---|---|
-| Download Station | Download Station | selectable, no entities yet |
+| Download Station | Download Station | entities see [Download Station](#download-station) |
 | Virtual Machine Manager | Virtual Machine Manager | entities see [Virtual Machine Manager](#virtual-machine-manager) |
 
 The general system information (model, serial number, DSM version, temperature)
@@ -148,6 +148,34 @@ If a virtual machine is deleted in Virtual Machine Manager, its device disappear
 with all entities; if it is renamed, the device name changes (a name you set yourself
 is kept). If Virtual Machine Manager rejects an action, Home Assistant shows the reason
 with the error code, for example not enough memory on the host.
+
+### Download Station
+
+Only with the API group *Download Station* turned on. It is based on Synology's official
+"Download Station Web API". **So far only checked with automated tests,
+not yet on a real NAS.**
+
+All entities belong to the NAS device. Counted are the tasks the DSM account sees in
+Download Station. The integration does not read titles, addresses or owners of the
+tasks.
+
+| Entity | Type | Note |
+|---|---|---|
+| Download Station download speed | Sensor | all tasks together, without eMule; shown in MB/s |
+| Download Station upload speed | Sensor | all tasks together, without eMule; shown in MB/s |
+| Download Station tasks | Sensor | number of all tasks |
+| Download Station active tasks | Sensor | waiting, downloading, finishing, hash checking, extracting |
+| Download Station paused tasks | Sensor | count |
+| Download Station finished tasks | Sensor | count |
+| Download Station seeding tasks | Sensor | count |
+| Download Station tasks with error | Sensor | count, e.g. broken link or full disk |
+| Download Station version | Sensor (diagnostic) | e.g. `3.2-2269` |
+| Download Station pause all | Button | pauses all waiting, downloading and seeding tasks |
+| Download Station resume all | Button | resumes all paused tasks |
+| Download Station schedule | Switch (configuration) | turns the download schedule on or off; only with an account that may manage Download Station |
+
+If Download Station rejects an action for some tasks, Home Assistant shows their
+number and the error code.
 
 ## Icons
 

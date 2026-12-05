@@ -37,6 +37,11 @@
   (`docs/synology/text/virtual-machine-manager-api.md`): `SynoVmmCoordinator`, Geräte je
   virtueller Maschine, Hilfsfunktion `async_add_vmm_entities` für Objekte, die kommen und
   gehen. Zustände und Fehlercodes stehen als Tabellen in `api.py` (`VMM_*`).
+  Download Station folgt der „Download Station Web API“
+  (`docs/synology/text/download-station-web-api.md`): `SynoDownloadCoordinator`, alle
+  Entitäten am NAS-Gerät (`SynoDownloadEntity`), Zustände der Aufgaben in `api.py`
+  (`DS_*`). Titel, Adressen und Besitzer von Aufgaben weder speichern noch loggen noch in
+  Diagnosedaten ausgeben.
   Neue Gruppe: Schlüssel und Erkennungs-API in `const.py`, Name unter `selector.api_groups`
   in `strings.json` und beiden Übersetzungen, Tabelle im README (beide Sprachen).
 - Tests: `pytest` (siehe `requirements_test.txt`). Die CI (`.github/workflows/tests.yml`)
