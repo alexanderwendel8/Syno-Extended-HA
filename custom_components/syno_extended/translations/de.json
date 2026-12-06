@@ -249,6 +249,42 @@
       },
       "project_containers": {
         "name": "Projekt-Container"
+      },
+      "last_boot": {
+        "name": "Letzter Start"
+      },
+      "utilization_cpu_load": {
+        "name": "CPU-Auslastung"
+      },
+      "utilization_memory_usage": {
+        "name": "Arbeitsspeicherauslastung"
+      },
+      "utilization_network_download": {
+        "name": "Netzwerk-Download"
+      },
+      "utilization_network_upload": {
+        "name": "Netzwerk-Upload"
+      },
+      "volume_status": {
+        "name": "Volume {name} Status"
+      },
+      "volume_used": {
+        "name": "Volume {name} belegt"
+      },
+      "volume_size": {
+        "name": "Volume {name} Größe"
+      },
+      "volume_usage": {
+        "name": "Volume {name} Belegung"
+      },
+      "disk_status": {
+        "name": "{name} Status"
+      },
+      "disk_smart_status": {
+        "name": "{name} SMART-Status"
+      },
+      "disk_temperature": {
+        "name": "{name} Temperatur"
       }
     },
     "switch": {
@@ -288,6 +324,11 @@
           "on": "Ein"
         }
       }
+    },
+    "update": {
+      "dsm_update": {
+        "name": "DSM-Aktualisierung"
+      }
     }
   },
   "selector": {
@@ -295,7 +336,10 @@
       "options": {
         "download_station": "Download Station",
         "virtual_machine_manager": "Virtual Machine Manager",
-        "container_manager": "Container Manager"
+        "container_manager": "Container Manager",
+        "utilization": "Auslastung (CPU, Arbeitsspeicher, Netzwerk)",
+        "storage": "Speicher (Volumes und Laufwerke)",
+        "dsm_update": "DSM-Aktualisierung"
       }
     }
   },

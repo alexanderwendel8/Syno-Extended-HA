@@ -30,7 +30,7 @@
   schwärzen. Fehlermeldungen nennen Felder und Fehlercodes, keine Werte.
 - Ein Config Entry je NAS; die Seriennummer ist die Unique ID.
 - **API-Gruppen:** Funktionen jenseits der Systeminformationen gehören zu einer Gruppe aus
-  `const.API_GROUPS` (bisher Container Manager, Download Station, Virtual Machine Manager). Der Schritt
+  `const.API_GROUPS` (Container Manager, Download Station, Virtual Machine Manager sowie Auslastung, Speicher und DSM-Aktualisierung von DSM selbst). Der Schritt
   `api_groups` im Config Flow (Ersteinrichtung und Neu konfigurieren) bietet nur Gruppen an,
   deren Erkennungs-API das NAS laut `SYNO.API.Info` hat; die Auswahl steht in
   `entry.data["api_groups"]` und zur Laufzeit in `entry.runtime_data.api_groups`.
@@ -59,6 +59,12 @@
   eines Projekts darunter hängen. Umgebungsvariablen, Befehle,
   Labels und Compose-Inhalte von Containern weder speichern noch loggen noch in
   Diagnosedaten ausgeben; Diagnosedaten nennen auch keine Namen und Images.
+  Die Gruppen Auslastung (`SYNO.Core.System.Utilization`), Speicher
+  (`SYNO.Storage.CGI.Storage`) und DSM-Aktualisierung (`SYNO.Core.Upgrade.Server`) gehören
+  zu DSM selbst, nicht zu einem Paket, und sind nicht offiziell dokumentiert. Jede besteht
+  aus einer Anfrage: `SynoPollCoordinator`, Entitäten am NAS-Gerät (`SynoPollEntity`),
+  die Update-Entität in `update.py`. Namen und Seriennummern von Volumes und Laufwerken
+  weder loggen noch in Diagnosedaten ausgeben.
   Neue Gruppe: Schlüssel und Erkennungs-API in `const.py`, Name unter `selector.api_groups`
   in `strings.json` und beiden Übersetzungen, Tabelle im README (beide Sprachen).
 - Tests: `pytest` (siehe `requirements_test.txt`). Die CI (`.github/workflows/tests.yml`)

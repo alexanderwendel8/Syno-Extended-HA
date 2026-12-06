@@ -19,20 +19,28 @@ from custom_components.syno_extended.api import (
     SynoApiClient,
     SynoContainer,
     SynoContainerResource,
+    SynoDisk,
     SynoDownloadInfo,
     SynoDownloadStatistic,
     SynoDownloadTask,
+    SynoDsmUpdate,
     SynoProject,
+    SynoStorage,
     SynoSystemInfo,
+    SynoUtilization,
     SynoVmGuest,
     SynoVmHost,
     SynoVmStorage,
+    SynoVolume,
 )
 from custom_components.syno_extended.const import (
     CONF_API_GROUPS,
     DOMAIN,
     GROUP_CONTAINER_MANAGER,
     GROUP_DOWNLOAD_STATION,
+    GROUP_DSM_UPDATE,
+    GROUP_STORAGE,
+    GROUP_UTILIZATION,
     GROUP_VIRTUAL_MACHINE_MANAGER,
 )
 
@@ -44,7 +52,19 @@ SYSTEM_INFO = SynoSystemInfo(
     version_string="DSM 7.2.2-72806 Update 4",
     temperature=41,
     ram_mb=8192,
+    uptime=86400,
 )
+UTILIZATION = SynoUtilization(
+    cpu_load=12, memory_usage=41, network_rx=3000000, network_tx=400000
+)
+VOLUME = SynoVolume(
+    id="volume_1", status="normal", size_bytes=4 * 1024**4, used_bytes=1024**4
+)
+DISK = SynoDisk(
+    id="sda", name="Drive 1", status="normal", smart_status="normal", temperature=35
+)
+STORAGE = SynoStorage(volumes={VOLUME.id: VOLUME}, disks={DISK.id: DISK})
+DSM_UPDATE = SynoDsmUpdate(available=True, version="DSM 7.3-81180")
 
 CONNECTION = {
     CONF_HOST: "192.168.1.10",
@@ -179,6 +199,22 @@ def container_entry(hass) -> MockConfigEntry:
 
 
 @pytest.fixture
+def dsm_entry(hass) -> MockConfigEntry:
+    """Return a config entry with the groups of DSM itself turned on."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="DS920+",
+        unique_id=SERIAL,
+        data={
+            **CONNECTION,
+            CONF_API_GROUPS: [GROUP_UTILIZATION, GROUP_STORAGE, GROUP_DSM_UPDATE],
+        },
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+@pytest.fixture
 def mock_api() -> Generator[dict[str, AsyncMock]]:
     """Patch the API client methods; no HTTP requests are made."""
     methods: dict[str, tuple[str, Any]] = {
@@ -205,6 +241,9 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
         # A NAS without the project API.
         "projects": ("async_get_projects", None),
         "project_action": ("async_project_action", None),
+        "utilization": ("async_get_utilization", UTILIZATION),
+        "storage": ("async_get_storage", STORAGE),
+        "dsm_update": ("async_get_dsm_update", DSM_UPDATE),
     }
     with ExitStack() as stack:
         yield {

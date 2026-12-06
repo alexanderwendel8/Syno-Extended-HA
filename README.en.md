@@ -78,8 +78,8 @@ verification code once. DSM then remembers Home Assistant as a trusted device
 DSM, Home Assistant asks for password and code again.
 
 After a successful login the step **API groups** follows: there you select which
-groups of the DSM Web API Home Assistant should use. Only groups whose package is
-installed on the NAS are offered; if there are none, the step is skipped. The same dialog
+groups of the DSM Web API Home Assistant should use. Only groups whose API the NAS
+reports are offered (for packages: whose package is installed); if there are none, the step is skipped. The same dialog
 appears with *Reconfigure*, pre-filled with the previous choice.
 
 | API group | Package | State |
@@ -87,6 +87,9 @@ appears with *Reconfigure*, pre-filled with the previous choice.
 | Container Manager | Container Manager (formerly Docker) | entities see [Container Manager](#container-manager) |
 | Download Station | Download Station | entities see [Download Station](#download-station) |
 | Virtual Machine Manager | Virtual Machine Manager | entities see [Virtual Machine Manager](#virtual-machine-manager) |
+| Utilization (CPU, memory, network) | none, DSM itself | entities see [Utilization](#utilization); **not yet checked on a NAS** |
+| Storage (volumes and drives) | none, DSM itself | entities see [Storage](#storage); **not yet checked on a NAS** |
+| DSM update | none, DSM itself | entity see [DSM update](#dsm-update); **not yet checked on a NAS** |
 
 The general system information (model, serial number, DSM version, temperature)
 is always read and is not a group.
@@ -103,6 +106,53 @@ asks for the new one.
 | Temperature | Sensor | System temperature in °C |
 | Installed memory | Sensor (diagnostic) | in MiB |
 | DSM version | Sensor (diagnostic) | e.g. `DSM 7.2.2-72806 Update 4` |
+| Last boot | Sensor (diagnostic) | point in time, calculated from the uptime of the NAS; only changes if it differs by more than two minutes |
+
+### Utilization
+
+With the API group **Utilization** the NAS device shows what the Resource Monitor of DSM
+shows. **Not yet checked on a NAS.** There is no official API documentation from Synology
+for `SYNO.Core.System.Utilization`; the DSM account presumably has to be an
+administrator. Without the permission the entities are unavailable, everything else
+keeps working.
+
+| Entity | Type | Note |
+|---|---|---|
+| CPU load | Sensor | in %, sum of user, system and other load |
+| Memory usage | Sensor | in % |
+| Network download | Sensor | all network interfaces together; shown in MB/s |
+| Network upload | Sensor | all network interfaces together; shown in MB/s |
+
+### Storage
+
+With the API group **Storage** the NAS device gets sensors per volume and per drive.
+**Not yet checked on a NAS.** There is no official API documentation from Synology for
+`SYNO.Storage.CGI.Storage`; the DSM account presumably has to be an administrator.
+Data is fetched every five minutes at most. States appear as DSM reports them (e.g.
+`normal`), because there is no documented list. Serial numbers of the drives are not
+read; the diagnostics only contain states.
+
+| Entity | Type | Note |
+|---|---|---|
+| Volume *number* status | Sensor | e.g. `normal` |
+| Volume *number* used | Sensor | shown in GiB |
+| Volume *number* size | Sensor (diagnostic) | shown in GiB |
+| Volume *number* usage | Sensor | in %, calculated from used and size |
+| *Drive* status | Sensor | e.g. `normal`; *Drive* is the name from DSM, e.g. `Drive 1` |
+| *Drive* SMART status | Sensor (diagnostic) | e.g. `normal` |
+| *Drive* temperature | Sensor | in °C |
+
+### DSM update
+
+With the API group **DSM update** an update entity shows whether DSM found a new version
+for itself. **Not yet checked on a NAS.** There is no official API documentation from
+Synology for `SYNO.Core.Upgrade.Server`; the DSM account presumably has to be an
+administrator. The search runs once an hour at most. The update is installed in DSM, not
+from Home Assistant.
+
+| Entity | Type | Note |
+|---|---|---|
+| DSM update | Update | installed and found DSM version |
 
 ### Virtual Machine Manager
 
@@ -289,7 +339,7 @@ the data regularly. Adjustable under *⋮ → Options*:
 
 | Option | Default | Note |
 |---|---|---|
-| Update interval | 60 s | min. 30 s; also applies to Virtual Machine Manager (three requests per update) and Container Manager (two to three requests per update) |
+| Update interval | 60 s | min. 30 s; also applies to Virtual Machine Manager (three requests per update) and Container Manager (two to three requests per update) and Utilization (one request). Storage is fetched every five minutes at most, the DSM update once an hour at most |
 
 The connection follows Synology's "DSM Login Web API Guide": the integration
 first asks where the required APIs live and which versions the NAS supports

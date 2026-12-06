@@ -134,6 +134,42 @@
       },
       "project_containers": {
         "default": "mdi:docker"
+      },
+      "last_boot": {
+        "default": "mdi:restart"
+      },
+      "utilization_cpu_load": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "utilization_memory_usage": {
+        "default": "mdi:memory"
+      },
+      "utilization_network_download": {
+        "default": "mdi:download-network"
+      },
+      "utilization_network_upload": {
+        "default": "mdi:upload-network"
+      },
+      "volume_status": {
+        "default": "mdi:database"
+      },
+      "volume_used": {
+        "default": "mdi:database"
+      },
+      "volume_size": {
+        "default": "mdi:database-outline"
+      },
+      "volume_usage": {
+        "default": "mdi:database"
+      },
+      "disk_status": {
+        "default": "mdi:harddisk"
+      },
+      "disk_smart_status": {
+        "default": "mdi:harddisk"
+      },
+      "disk_temperature": {
+        "default": "mdi:thermometer"
       }
     },
     "switch": {

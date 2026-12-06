@@ -7,6 +7,25 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ## Unreleased
 
+### Neu
+
+- API-Gruppe **Auslastung** (wählbar, **noch an keinem NAS geprüft**): Sensoren
+  CPU-Auslastung, Arbeitsspeicherauslastung, Netzwerk-Download und Netzwerk-Upload am
+  NAS-Gerät (`SYNO.Core.System.Utilization`).
+- API-Gruppe **Speicher** (wählbar, **noch an keinem NAS geprüft**): je Volume Status,
+  belegt, Größe und Belegung, je Laufwerk Status, SMART-Status und Temperatur
+  (`SYNO.Storage.CGI.Storage`, Abruf höchstens alle fünf Minuten). Die Diagnosedaten
+  enthalten nur Zustände.
+- API-Gruppe **DSM-Aktualisierung** (wählbar, **noch an keinem NAS geprüft**): eine
+  Update-Entität zeigt, ob DSM eine neue Version gefunden hat (`SYNO.Core.Upgrade.Server`,
+  Suche höchstens einmal je Stunde). Installiert wird weiterhin in DSM.
+- Sensor **Letzter Start** (Diagnose) am NAS-Gerät, berechnet aus der Laufzeit, die
+  `SYNO.DSM.Info` schon liefert.
+
+Für die drei neuen APIs gibt es keine offizielle Dokumentation von Synology; das
+DSM-Konto muss voraussichtlich Administrator sein. Eine abgelehnte Gruppe blockiert weder
+die Einrichtung noch die anderen Gruppen.
+
 ### Dokumentation
 
 - README: Als getestete Version steht jetzt 0.2.0.

@@ -370,6 +370,9 @@ async def test_user_flow_api_groups(
         DOWNLOAD_STATION_API,
         VMM_API,
         "SYNO.Docker.Container",
+        "SYNO.Core.System.Utilization",
+        "SYNO.Storage.CGI.Storage",
+        "SYNO.Core.Upgrade.Server",
     }
 
     result = await hass.config_entries.flow.async_configure(

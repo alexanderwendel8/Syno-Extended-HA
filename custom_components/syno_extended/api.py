@@ -69,6 +69,12 @@ API_DS_TASK = "SYNO.DownloadStation.Task"
 API_DOCKER_CONTAINER = "SYNO.Docker.Container"
 API_DOCKER_RESOURCE = "SYNO.Docker.Container.Resource"
 API_DOCKER_PROJECT = "SYNO.Docker.Project"
+# Functions of DSM itself, without a package. None of them is part of Synology's
+# public API guides; names, methods and fields as the web interface of DSM uses
+# them.
+API_UTILIZATION = "SYNO.Core.System.Utilization"
+API_STORAGE = "SYNO.Storage.CGI.Storage"
+API_UPGRADE = "SYNO.Core.Upgrade.Server"
 
 # "The location of SYNO.API.Info is fixed" (guide, "Making API Requests").
 API_INFO_PATH = "entry.cgi"
@@ -94,6 +100,9 @@ API_VERSIONS = {
     API_DOCKER_CONTAINER: 1,
     API_DOCKER_RESOURCE: 1,
     API_DOCKER_PROJECT: 1,
+    API_UTILIZATION: 1,
+    API_STORAGE: 1,
+    API_UPGRADE: 1,
 }
 # "All Download Station APIs are required to log in with SYNO.API.Auth with
 # session=DownloadStation" (Download Station Web API, chapter 4). A real NAS
@@ -371,6 +380,8 @@ class SynoSystemInfo:
     version_string: str | None = None
     temperature: int | None = None
     ram_mb: int | None = None
+    # Seconds since the NAS was started.
+    uptime: int | None = None
 
     @classmethod
     def from_api(cls, data: Mapping[str, Any]) -> SynoSystemInfo:
@@ -386,7 +397,140 @@ class SynoSystemInfo:
             version_string=_field(data, "version_string", str),
             temperature=_field(data, "temperature", int),
             ram_mb=_field(data, "ram", int),
+            uptime=_field(data, "uptime", int),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class SynoUtilization:
+    """Load of the NAS (``SYNO.Core.System.Utilization``, ``get``)."""
+
+    # User, system and other load together, in percent.
+    cpu_load: int | None = None
+    memory_usage: int | None = None
+    # All network interfaces together, bytes per second.
+    network_rx: int | None = None
+    network_tx: int | None = None
+
+    @classmethod
+    def from_api(cls, data: Any) -> SynoUtilization:
+        """Create from the ``data`` object of the response."""
+        if not isinstance(data, Mapping):
+            raise SynoResponseError(f"{API_UTILIZATION}: unexpected response")
+        cpu = _field(data, "cpu", Mapping) or {}
+        loads = [
+            load
+            for key in ("user_load", "system_load", "other_load")
+            if (load := _field(cpu, key, int)) is not None
+        ]
+        total = next(
+            (
+                entry
+                for entry in _field(data, "network", list) or ()
+                if isinstance(entry, Mapping) and entry.get("device") == "total"
+            ),
+            {},
+        )
+        return cls(
+            cpu_load=sum(loads) if loads else None,
+            memory_usage=_field(
+                _field(data, "memory", Mapping) or {}, "real_usage", int
+            ),
+            network_rx=_field(total, "rx", int),
+            network_tx=_field(total, "tx", int),
+        )
+
+
+def _size(data: Mapping[str, Any], key: str) -> int | None:
+    """Return a size in bytes; DSM reports it as text."""
+    value = data.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class SynoVolume:
+    """A volume of the NAS (``SYNO.Storage.CGI.Storage``, ``load_info``)."""
+
+    id: str
+    status: str | None = None
+    size_bytes: int | None = None
+    used_bytes: int | None = None
+
+    @property
+    def name(self) -> str:
+        """Return the number of the volume, the ID if it has none."""
+        return self.id.removeprefix("volume_") or self.id
+
+    @classmethod
+    def from_api(cls, data: Any) -> SynoVolume:
+        """Create from an entry of ``volumes``."""
+        if not isinstance(data, Mapping) or not (volume_id := _field(data, "id", str)):
+            raise SynoResponseError("field 'id' is missing")
+        size = _field(data, "size", Mapping) or {}
+        return cls(
+            id=volume_id,
+            status=_field(data, "status", str),
+            size_bytes=_size(size, "total"),
+            used_bytes=_size(size, "used"),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SynoDisk:
+    """A drive of the NAS (``SYNO.Storage.CGI.Storage``, ``load_info``)."""
+
+    id: str
+    name: str
+    status: str | None = None
+    smart_status: str | None = None
+    temperature: int | None = None
+
+    @classmethod
+    def from_api(cls, data: Any) -> SynoDisk:
+        """Create from an entry of ``disks``."""
+        if not isinstance(data, Mapping) or not (disk_id := _field(data, "id", str)):
+            raise SynoResponseError("field 'id' is missing")
+        return cls(
+            id=disk_id,
+            name=_field(data, "name", str) or disk_id,
+            status=_field(data, "status", str),
+            smart_status=_field(data, "smart_status", str),
+            temperature=_field(data, "temp", int),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class SynoStorage:
+    """Volumes and drives of the NAS, by ID."""
+
+    volumes: dict[str, SynoVolume]
+    disks: dict[str, SynoDisk]
+
+
+@dataclass(frozen=True, slots=True)
+class SynoDsmUpdate:
+    """Result of the search for a DSM update (``SYNO.Core.Upgrade.Server``)."""
+
+    available: bool
+    # Version of the update, None if there is none.
+    version: str | None = None
+
+    @classmethod
+    def from_api(cls, data: Any) -> SynoDsmUpdate:
+        """Create from the ``data`` object of the response."""
+        if isinstance(data, Mapping) and isinstance(data.get("update"), Mapping):
+            data = data["update"]
+        if (
+            not isinstance(data, Mapping)
+            or (available := _field(data, "available", bool)) is None
+        ):
+            raise SynoResponseError(f"{API_UPGRADE}: field 'available' is missing")
+        return cls(available=available, version=_field(data, "version", str))
 
 
 def _values[T](entries: list[Any] | None, key: str, expected: type[T]) -> tuple[T, ...]:
@@ -970,6 +1114,57 @@ class SynoApiClient:
         if not isinstance(data, Mapping):
             raise SynoResponseError(f"{API_DSM_INFO}: unexpected response")
         return SynoSystemInfo.from_api(data)
+
+    async def async_get_utilization(self) -> SynoUtilization:
+        """Return the load of CPU, memory and network.
+
+        ``SYNO.Core.System.Utilization``, method ``get``. This API is not part
+        of Synology's public API guides (see ``docs/synology/README.md``).
+        """
+        return SynoUtilization.from_api(await self._async_call(API_UTILIZATION, "get"))
+
+    async def async_get_storage(self) -> SynoStorage:
+        """Return the volumes and drives of the NAS.
+
+        ``SYNO.Storage.CGI.Storage``, method ``load_info``. This API is not
+        part of Synology's public API guides (see ``docs/synology/README.md``).
+        Entries that cannot be read are skipped; the log names the field,
+        never a value.
+        """
+        data = await self._async_call(API_STORAGE, "load_info")
+        lists = (
+            [_field(data, key, list) for key in ("volumes", "disks")]
+            if isinstance(data, Mapping)
+            else [None, None]
+        )
+        if lists == [None, None]:
+            raise SynoResponseError(f"{API_STORAGE}: unexpected response")
+
+        def parse[T: (SynoVolume, SynoDisk)](
+            entries: list[Any] | None, create: Callable[[Any], T]
+        ) -> dict[str, T]:
+            result: dict[str, T] = {}
+            for entry in entries or ():
+                try:
+                    item = create(entry)
+                except SynoResponseError as err:
+                    _LOGGER.debug("%s: entry skipped: %s", API_STORAGE, err)
+                    continue
+                result[item.id] = item
+            return result
+
+        return SynoStorage(
+            volumes=parse(lists[0], SynoVolume.from_api),
+            disks=parse(lists[1], SynoDisk.from_api),
+        )
+
+    async def async_get_dsm_update(self) -> SynoDsmUpdate:
+        """Return whether DSM found an update for itself.
+
+        ``SYNO.Core.Upgrade.Server``, method ``check``. This API is not part
+        of Synology's public API guides (see ``docs/synology/README.md``).
+        """
+        return SynoDsmUpdate.from_api(await self._async_call(API_UPGRADE, "check"))
 
     async def _async_get_vmm_list[T](
         self, api: str, key: str, parse: Callable[[Mapping[str, Any]], T]
