@@ -28,8 +28,8 @@ Tested on one device:
 | Environment | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.2.0 (queries); switches, buttons and action with the pre-releases 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (containers) and 0.2.0b2 (projects) |
-| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 with two tasks, Container Manager with one project and one container |
+| Syno Extended | 0.3.0b1 (queries); switches, buttons and action with the pre-releases 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (containers) and 0.2.0b2 (projects) |
+| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 with two tasks, Container Manager with one project and one container, one volume and one drive |
 
 Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on,
 *Force power off* and the *Autostart* select (Off, Last state), plus, for Download Station,
@@ -87,9 +87,9 @@ appears with *Reconfigure*, pre-filled with the previous choice.
 | Container Manager | Container Manager (formerly Docker) | entities see [Container Manager](#container-manager) |
 | Download Station | Download Station | entities see [Download Station](#download-station) |
 | Virtual Machine Manager | Virtual Machine Manager | entities see [Virtual Machine Manager](#virtual-machine-manager) |
-| Utilization (CPU, memory, network) | none, DSM itself | entities see [Utilization](#utilization); **not yet checked on a NAS** |
-| Storage (volumes and drives) | none, DSM itself | entities see [Storage](#storage); **not yet checked on a NAS** |
-| DSM update | none, DSM itself | entity see [DSM update](#dsm-update); **not yet checked on a NAS** |
+| Utilization (CPU, memory, network) | none, DSM itself | entities see [Utilization](#utilization); checked on a DS718+ |
+| Storage (volumes and drives) | none, DSM itself | entities see [Storage](#storage); checked on a DS718+ |
+| DSM update | none, DSM itself | entity see [DSM update](#dsm-update); checked on a DS718+ |
 
 The general system information (model, serial number, DSM version, temperature)
 is always read and is not a group.
@@ -111,7 +111,7 @@ asks for the new one.
 ### Utilization
 
 With the API group **Utilization** the NAS device shows what the Resource Monitor of DSM
-shows. **Not yet checked on a NAS.** There is no official API documentation from Synology
+shows. **Checked on a DS718+ (one volume, one drive, no update available).** There is no official API documentation from Synology
 for `SYNO.Core.System.Utilization`; the DSM account presumably has to be an
 administrator. Without the permission the entities are unavailable, everything else
 keeps working.
@@ -126,7 +126,7 @@ keeps working.
 ### Storage
 
 With the API group **Storage** the NAS device gets sensors per volume and per drive.
-**Not yet checked on a NAS.** There is no official API documentation from Synology for
+**Checked on a DS718+ (one volume, one drive, no update available).** There is no official API documentation from Synology for
 `SYNO.Storage.CGI.Storage`; the DSM account presumably has to be an administrator.
 Data is fetched every five minutes at most. States appear as DSM reports them (e.g.
 `normal`), because there is no documented list. Serial numbers of the drives are not
@@ -145,7 +145,7 @@ read; the diagnostics only contain states.
 ### DSM update
 
 With the API group **DSM update** an update entity shows whether DSM found a new version
-for itself. **Not yet checked on a NAS.** There is no official API documentation from
+for itself. **Checked on a DS718+ (one volume, one drive, no update available).** There is no official API documentation from
 Synology for `SYNO.Core.Upgrade.Server`; the DSM account presumably has to be an
 administrator. The search runs once an hour at most. The update is installed in DSM, not
 from Home Assistant.
