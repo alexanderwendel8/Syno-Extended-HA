@@ -7,6 +7,12 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+## 0.3.0
+
+New API groups of DSM itself: utilization, storage (volumes and drives) and DSM update,
+plus the sensor Last boot. **Checked on a DS718+ with one volume and one drive; there is
+no official documentation from Synology for the three APIs.**
+
 ### New
 
 - API group **Utilization** (selectable, **checked on a DS718+**): sensors CPU load,

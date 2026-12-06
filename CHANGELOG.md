@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ## Unreleased
 
+## 0.3.0
+
+Neue API-Gruppen von DSM selbst: Auslastung, Speicher (Volumes und Laufwerke) und
+DSM-Aktualisierung, dazu der Sensor Letzter Start. **An einer DS718+ mit einem Volume und
+einem Laufwerk geprüft; für die drei APIs gibt es keine offizielle Dokumentation von
+Synology.**
+
 ### Neu
 
 - API-Gruppe **Auslastung** (wählbar, **an einer DS718+ geprüft**): Sensoren
