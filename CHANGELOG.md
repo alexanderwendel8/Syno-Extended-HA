@@ -7,10 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ## Unreleased
 
+## 0.2.0
+
+Neue API-Gruppe Container Manager: Container und Compose-Projekte als Geräte mit Status,
+Auslastung und Schaltern. **An einer DS718+ mit einem Projekt und einem Container geprüft;
+für Container Manager gibt es keine offizielle API-Dokumentation von Synology.**
+
 ### Neu
 
-- API-Gruppe **Container Manager** (wählbar, **an einer DS718+ mit einem Container geprüft**): jeder
-  Container ist ein Gerät unterhalb des NAS mit den Sensoren Status, CPU-Auslastung,
+- API-Gruppe **Container Manager** (wählbar, **an einer DS718+ mit einem Container
+  geprüft**): jeder Container ist ein Gerät unterhalb des NAS mit den Sensoren Status, CPU-Auslastung,
   Belegter Arbeitsspeicher, Arbeitsspeicherauslastung und Image, dem Schalter *Gestartet*
   (Starten und Stoppen) und dem Knopf *Neu starten*. Für Container Manager gibt es keine
   offizielle API-Dokumentation; die Integration nutzt `SYNO.Docker.Container` und
@@ -19,8 +25,8 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
   werden nicht ausgelesen; die Diagnosedaten enthalten nur Zustände und Anzahlen.
 - Container Manager: **Compose-Projekte** (an einer DS718+ mit einem Projekt geprüft).
   Meldet das NAS `SYNO.Docker.Project`, ist jedes Projekt ein Gerät mit den Sensoren
-  Projektstatus und Projekt-Container und dem Schalter *Projekt gestartet*; die Container eines Projekts hängen unter dem Projekt. Die
-  Compose-Datei wird nicht abgerufen.
+  Projektstatus und Projekt-Container und dem Schalter *Projekt gestartet*; die Container
+  eines Projekts hängen unter dem Projekt. Die Compose-Datei wird nicht abgerufen.
 
 ### Dokumentation
 
