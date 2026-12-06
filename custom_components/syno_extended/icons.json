@@ -1,5 +1,13 @@
 {
   "entity": {
+    "binary_sensor": {
+      "temperature_warning": {
+        "default": "mdi:thermometer-check",
+        "state": {
+          "on": "mdi:thermometer-alert"
+        }
+      }
+    },
     "sensor": {
       "memory": {
         "default": "mdi:memory"
@@ -156,6 +164,9 @@
       "volume_used": {
         "default": "mdi:database"
       },
+      "volume_free": {
+        "default": "mdi:database-outline"
+      },
       "volume_size": {
         "default": "mdi:database-outline"
       },
@@ -170,6 +181,45 @@
       },
       "disk_temperature": {
         "default": "mdi:thermometer"
+      },
+      "utilization_load_1min": {
+        "default": "mdi:chart-line"
+      },
+      "utilization_load_5min": {
+        "default": "mdi:chart-line"
+      },
+      "utilization_load_15min": {
+        "default": "mdi:chart-line"
+      },
+      "utilization_swap_usage": {
+        "default": "mdi:swap-horizontal"
+      },
+      "utilization_memory_available": {
+        "default": "mdi:memory"
+      },
+      "utilization_memory_cached": {
+        "default": "mdi:memory"
+      },
+      "interface_download": {
+        "default": "mdi:download-network"
+      },
+      "interface_upload": {
+        "default": "mdi:upload-network"
+      },
+      "volume_file_system": {
+        "default": "mdi:file-tree"
+      },
+      "volume_type": {
+        "default": "mdi:database-cog"
+      },
+      "disk_model": {
+        "default": "mdi:harddisk"
+      },
+      "disk_type": {
+        "default": "mdi:harddisk"
+      },
+      "disk_size": {
+        "default": "mdi:harddisk"
       }
     },
     "switch": {

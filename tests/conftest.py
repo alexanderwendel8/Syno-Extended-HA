@@ -24,6 +24,7 @@ from custom_components.syno_extended.api import (
     SynoDownloadStatistic,
     SynoDownloadTask,
     SynoDsmUpdate,
+    SynoNetworkInterface,
     SynoProject,
     SynoStorage,
     SynoSystemInfo,
@@ -53,18 +54,43 @@ SYSTEM_INFO = SynoSystemInfo(
     temperature=41,
     ram_mb=8192,
     uptime=86400,
+    temperature_warn=False,
 )
 UTILIZATION = SynoUtilization(
-    cpu_load=12, memory_usage=41, network_rx=3000000, network_tx=400000
+    cpu_load=12,
+    memory_usage=41,
+    network_rx=3000000,
+    network_tx=400000,
+    load_1min=0.55,
+    load_5min=0.4,
+    load_15min=1.25,
+    swap_usage=3,
+    memory_available_bytes=2048 * 1024**2,
+    memory_cached_bytes=1024 * 1024**2,
+    interfaces={"eth0": SynoNetworkInterface("eth0", rx=2000000, tx=300000)},
 )
 VOLUME = SynoVolume(
-    id="volume_1", status="normal", size_bytes=4 * 1024**4, used_bytes=1024**4
+    id="volume_1",
+    status="normal",
+    size_bytes=4 * 1024**4,
+    used_bytes=1024**4,
+    fs_type="btrfs",
+    device_type="basic",
 )
 DISK = SynoDisk(
-    id="sda", name="Drive 1", status="normal", smart_status="normal", temperature=35
+    id="sda",
+    name="Drive 1",
+    status="normal",
+    smart_status="normal",
+    temperature=35,
+    model="WD100EFAX",
+    disk_type="SATA",
+    size_bytes=10 * 1000**4,
+    bad_sectors_exceeded=False,
+    remaining_life_low=True,
 )
 STORAGE = SynoStorage(volumes={VOLUME.id: VOLUME}, disks={DISK.id: DISK})
-DSM_UPDATE = SynoDsmUpdate(available=True, version="DSM 7.3-81180")
+DSM_UPDATE = SynoDsmUpdate(available=True, version="DSM 7.3-81180", reboot="now")
 
 CONNECTION = {
     CONF_HOST: "192.168.1.10",

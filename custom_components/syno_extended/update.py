@@ -52,6 +52,13 @@ class SynoDsmUpdateEntity(SynoPollEntity[SynoDsmUpdate], UpdateEntity):
         )
 
     @property
+    def extra_state_attributes(self) -> dict[str, str | None] | None:
+        """Return what DSM says about the restart the update needs."""
+        if (data := self.coordinator.data) is None or not data.available:
+            return None
+        return {"reboot": data.reboot}
+
+    @property
     def installed_version(self) -> str | None:
         """Return the DSM version the NAS runs."""
         return self._system_coordinator.data.version_string

@@ -106,6 +106,7 @@ asks for the new one.
 | Temperature | Sensor | System temperature in °C |
 | Installed memory | Sensor (diagnostic) | in MiB |
 | DSM version | Sensor (diagnostic) | e.g. `DSM 7.2.2-72806 Update 4` |
+| Temperature warning | Binary sensor | on if DSM warns about the system temperature; not yet checked in the state "on" |
 | Last boot | Sensor (diagnostic) | point in time, calculated from the uptime of the NAS; only changes if it differs by more than two minutes |
 
 ### Utilization
@@ -122,6 +123,15 @@ keeps working.
 | Memory usage | Sensor | in % |
 | Network download | Sensor | all network interfaces together; shown in MB/s |
 | Network upload | Sensor | all network interfaces together; shown in MB/s |
+| Network *interface* download | Sensor | per network interface, e.g. `eth0`; shown in MB/s |
+| Network *interface* upload | Sensor | per network interface; shown in MB/s |
+| Load average (1 min), (5 min), (15 min) | Sensor | load average of the system |
+| Swap usage | Sensor | in % |
+| Memory available | Sensor | shown in MiB |
+| Memory cached | Sensor | shown in MiB |
+
+The sensors per interface, load average, swap and the two memory values are **not yet
+checked on a NAS**.
 
 ### Storage
 
@@ -136,11 +146,22 @@ read; the diagnostics only contain states.
 |---|---|---|
 | Volume *number* status | Sensor | e.g. `normal` |
 | Volume *number* used | Sensor | shown in GiB |
+| Volume *number* free | Sensor | shown in GiB, calculated from size and used |
 | Volume *number* size | Sensor (diagnostic) | shown in GiB |
 | Volume *number* usage | Sensor | in %, calculated from used and size |
 | *Drive* status | Sensor | e.g. `normal`; *Drive* is the name from DSM, e.g. `Drive 1` |
 | *Drive* SMART status | Sensor (diagnostic) | e.g. `normal` |
 | *Drive* temperature | Sensor | in °C |
+| Volume *number* file system | Sensor (diagnostic) | e.g. `btrfs` |
+| Volume *number* type | Sensor (diagnostic) | kind of the volume as DSM reports it |
+| *Drive* model | Sensor (diagnostic) | model name |
+| *Drive* type | Sensor (diagnostic) | e.g. `SATA` |
+| *Drive* size | Sensor (diagnostic) | shown in TB |
+| *Drive* bad sectors above threshold | Binary sensor | on if DSM counts more bad sectors than the threshold set in DSM |
+| *Drive* remaining life below threshold | Binary sensor | on if the remaining life (SSD) is below the threshold set in DSM |
+
+Volume free, file system and type, model, type and size of the drives and the two binary
+sensors are **not yet checked on a NAS**.
 
 ### DSM update
 
@@ -152,7 +173,7 @@ from Home Assistant.
 
 | Entity | Type | Note |
 |---|---|---|
-| DSM update | Update | installed and found DSM version |
+| DSM update | Update | installed and found DSM version; if an update was found, the attribute `reboot` tells what DSM reports about the required restart (not yet checked) |
 
 ### Virtual Machine Manager
 

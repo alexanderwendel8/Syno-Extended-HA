@@ -42,13 +42,20 @@ async def test_sensors(
         f"{SERIAL}_memory",
         f"{SERIAL}_dsm_version",
         f"{SERIAL}_last_boot",
+        f"{SERIAL}_temperature_warning",
     }
+    assert hass.states.get("binary_sensor.ds920_temperature_warning").state == "off"
 
     # Values the NAS does not report are unknown.
     mock_api["system_info"].return_value = replace(SYSTEM_INFO, temperature=None)
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get("sensor.ds920_temperature").state == STATE_UNKNOWN
+
+    mock_api["system_info"].return_value = replace(SYSTEM_INFO, temperature_warn=True)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get("binary_sensor.ds920_temperature_warning").state == "on"
 
 
 async def test_last_boot(

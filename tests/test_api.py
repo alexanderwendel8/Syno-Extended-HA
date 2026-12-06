@@ -25,6 +25,7 @@ from custom_components.syno_extended.api import (
     SynoDownloadTaskError,
     SynoDsmUpdate,
     SynoInvalidAuth,
+    SynoNetworkInterface,
     SynoOtpRequired,
     SynoPermissionDenied,
     SynoProject,
@@ -169,6 +170,7 @@ async def test_system_info_logs_in_first() -> None:
         temperature=41,
         ram_mb=8192,
         uptime=1234,
+        temperature_warn=False,
     )
     discover, login, getinfo = calls(client)
     assert discover[0] == "https://nas.local:5001/webapi/entry.cgi"
@@ -1217,8 +1219,21 @@ async def test_utilization() -> None:
         DSM_API_INFO,
         LOGIN,
         ok(
-            cpu={"user_load": 7, "system_load": 3, "other_load": 2, "1min_load": 55},
-            memory={"real_usage": 41, "total_real": 10000000},
+            cpu={
+                "user_load": 7,
+                "system_load": 3,
+                "other_load": 2,
+                "1min_load": 55,
+                "5min_load": 40,
+                "15min_load": 125,
+            },
+            memory={
+                "real_usage": 41,
+                "swap_usage": 3,
+                "avail_real": 2048,
+                "cached": 1024,
+                "total_real": 10000000,
+            },
             network=[
                 {"device": "eth0", "rx": 1, "tx": 2},
                 "nonsense",
@@ -1229,7 +1244,17 @@ async def test_utilization() -> None:
         {"success": True, "data": []},
     )
     assert await client.async_get_utilization() == SynoUtilization(
-        cpu_load=12, memory_usage=41, network_rx=3000, network_tx=400
+        cpu_load=12,
+        memory_usage=41,
+        network_rx=3000,
+        network_tx=400,
+        load_1min=0.55,
+        load_5min=0.4,
+        load_15min=1.25,
+        swap_usage=3,
+        memory_available_bytes=2048 * 1024,
+        memory_cached_bytes=1024 * 1024,
+        interfaces={"eth0": SynoNetworkInterface("eth0", rx=1, tx=2)},
     )
     assert calls(client)[-1][1] == {
         "api": "SYNO.Core.System.Utilization",
@@ -1255,6 +1280,8 @@ async def test_storage() -> None:
                     "id": "volume_1",
                     "status": "normal",
                     "size": {"total": "4000", "used": "1000"},
+                    "fs_type": "btrfs",
+                    "device_type": "basic",
                 },
                 {"id": "pool", "size": {"total": "many", "used": True}},
                 {"status": "normal"},
@@ -1268,6 +1295,11 @@ async def test_storage() -> None:
                     "smart_status": "normal",
                     "temp": 35,
                     "serial": "secret",
+                    "model": "WD100EFAX",
+                    "diskType": "SATA",
+                    "size_total": "10000831348736",
+                    "exceed_bad_sector_thr": False,
+                    "below_remain_life_thr": True,
                 },
                 {"id": "sdb"},
                 {"name": "Drive 3"},
@@ -1282,7 +1314,12 @@ async def test_storage() -> None:
     assert storage == SynoStorage(
         volumes={
             "volume_1": SynoVolume(
-                id="volume_1", status="normal", size_bytes=4000, used_bytes=1000
+                id="volume_1",
+                status="normal",
+                size_bytes=4000,
+                used_bytes=1000,
+                fs_type="btrfs",
+                device_type="basic",
             ),
             "pool": SynoVolume(id="pool"),
         },
@@ -1293,6 +1330,11 @@ async def test_storage() -> None:
                 status="normal",
                 smart_status="normal",
                 temperature=35,
+                model="WD100EFAX",
+                disk_type="SATA",
+                size_bytes=10000831348736,
+                bad_sectors_exceeded=False,
+                remaining_life_low=True,
             ),
             "sdb": SynoDisk(id="sdb", name="sdb"),
         },
@@ -1313,13 +1355,13 @@ async def test_dsm_update() -> None:
     client = make_client(
         DSM_API_INFO,
         LOGIN,
-        ok(update={"available": True, "version": "DSM 7.3-81180"}),
+        ok(update={"available": True, "version": "DSM 7.3-81180", "reboot": "now"}),
         ok(available=False),
         ok(update={"version": "DSM 7.3-81180"}),
         {"success": True, "data": None},
     )
     assert await client.async_get_dsm_update() == SynoDsmUpdate(
-        available=True, version="DSM 7.3-81180"
+        available=True, version="DSM 7.3-81180", reboot="now"
     )
     assert calls(client)[-1][1]["api"] == "SYNO.Core.Upgrade.Server"
     assert calls(client)[-1][1]["method"] == "check"

@@ -7,6 +7,23 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+### New
+
+- Storage: sensor **Volume *number* free** per volume (free space, calculated from size and
+  used; not yet checked on a NAS).
+- Binary sensor **Temperature warning** on the NAS device (from `SYNO.DSM.Info`).
+- Utilization: sensors per network interface (download, upload), load average (1, 5 and
+  15 minutes), swap usage, memory available and memory cached (not yet checked on a
+  NAS).
+- Storage: file system and type per volume, model, type and size per drive, and the
+  binary sensors "bad sectors above threshold" and "remaining life below threshold" (not
+  yet checked on a NAS).
+- DSM update: attribute `reboot` on the update entity if an update was found (not yet
+  checked on a NAS).
+
+All new values come from responses the integration already fetches; there are no
+additional requests to the NAS.
+
 ## 0.3.0
 
 New API groups of DSM itself: utilization, storage (volumes and drives) and DSM update,

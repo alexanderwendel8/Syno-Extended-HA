@@ -146,5 +146,6 @@ async def async_get_config_entry_diagnostics(
             "temperature": info.temperature,
             "ram_mb": info.ram_mb,
             "uptime": info.uptime,
+            "temperature_warn": info.temperature_warn,
         },
     }

@@ -87,6 +87,17 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "temperature_warning": {
+        "name": "Temperaturwarnung"
+      },
+      "disk_bad_sectors": {
+        "name": "{name} defekte Sektoren über Schwellwert"
+      },
+      "disk_remaining_life": {
+        "name": "{name} Restlebensdauer unter Schwellwert"
+      }
+    },
     "sensor": {
       "memory": {
         "name": "Installierter Arbeitsspeicher"
@@ -271,6 +282,9 @@
       "volume_used": {
         "name": "Volume {name} belegt"
       },
+      "volume_free": {
+        "name": "Volume {name} frei"
+      },
       "volume_size": {
         "name": "Volume {name} Größe"
       },
@@ -285,6 +299,45 @@
       },
       "disk_temperature": {
         "name": "{name} Temperatur"
+      },
+      "utilization_load_1min": {
+        "name": "Lastdurchschnitt (1 min)"
+      },
+      "utilization_load_5min": {
+        "name": "Lastdurchschnitt (5 min)"
+      },
+      "utilization_load_15min": {
+        "name": "Lastdurchschnitt (15 min)"
+      },
+      "utilization_swap_usage": {
+        "name": "Swap-Auslastung"
+      },
+      "utilization_memory_available": {
+        "name": "Verfügbarer Arbeitsspeicher"
+      },
+      "utilization_memory_cached": {
+        "name": "Arbeitsspeicher im Cache"
+      },
+      "interface_download": {
+        "name": "Netzwerk {name} Download"
+      },
+      "interface_upload": {
+        "name": "Netzwerk {name} Upload"
+      },
+      "volume_file_system": {
+        "name": "Volume {name} Dateisystem"
+      },
+      "volume_type": {
+        "name": "Volume {name} Typ"
+      },
+      "disk_model": {
+        "name": "{name} Modell"
+      },
+      "disk_type": {
+        "name": "{name} Typ"
+      },
+      "disk_size": {
+        "name": "{name} Größe"
       }
     },
     "switch": {

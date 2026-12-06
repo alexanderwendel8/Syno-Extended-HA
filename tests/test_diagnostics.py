@@ -33,6 +33,7 @@ async def test_diagnostics_redacts_secrets(
         "temperature": 41,
         "ram_mb": 8192,
         "uptime": 86400,
+        "temperature_warn": False,
     }
     text = str(diagnostics)
     for secret in (
