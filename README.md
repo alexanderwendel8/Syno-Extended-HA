@@ -108,6 +108,7 @@ Home Assistant nach dem neuen.
 | Temperatur | Sensor | Systemtemperatur in °C |
 | Installierter Arbeitsspeicher | Sensor (Diagnose) | in MiB |
 | DSM-Version | Sensor (Diagnose) | z. B. `DSM 7.2.2-72806 Update 4` |
+| Temperaturwarnung | Binärsensor | an, wenn DSM vor der Systemtemperatur warnt; noch nicht im Zustand „an“ geprüft |
 | Letzter Start | Sensor (Diagnose) | Zeitpunkt, berechnet aus der Laufzeit des NAS; ändert sich erst bei mehr als zwei Minuten Abweichung |
 
 ### Auslastung
@@ -124,6 +125,15 @@ andere läuft weiter.
 | Arbeitsspeicherauslastung | Sensor | in % |
 | Netzwerk-Download | Sensor | alle Netzwerkschnittstellen zusammen; Anzeige in MB/s |
 | Netzwerk-Upload | Sensor | alle Netzwerkschnittstellen zusammen; Anzeige in MB/s |
+| Netzwerk *Schnittstelle* Download | Sensor | je Netzwerkschnittstelle, z. B. `eth0`; Anzeige in MB/s |
+| Netzwerk *Schnittstelle* Upload | Sensor | je Netzwerkschnittstelle; Anzeige in MB/s |
+| Lastdurchschnitt (1 min), (5 min), (15 min) | Sensor | Lastdurchschnitt des Systems |
+| Swap-Auslastung | Sensor | in % |
+| Verfügbarer Arbeitsspeicher | Sensor | Anzeige in MiB |
+| Arbeitsspeicher im Cache | Sensor | Anzeige in MiB |
+
+Die Sensoren je Schnittstelle, Lastdurchschnitt, Swap und die beiden Arbeitsspeicher-Werte
+sind **noch an keinem NAS geprüft**.
 
 ### Speicher
 
@@ -144,6 +154,16 @@ Laufwerke werden nicht ausgelesen; die Diagnosedaten enthalten nur Zustände.
 | *Laufwerk* Status | Sensor | z. B. `normal`; *Laufwerk* ist der Name aus DSM, z. B. `Drive 1` |
 | *Laufwerk* SMART-Status | Sensor (Diagnose) | z. B. `normal` |
 | *Laufwerk* Temperatur | Sensor | in °C |
+| Volume *Nummer* Dateisystem | Sensor (Diagnose) | z. B. `btrfs` |
+| Volume *Nummer* Typ | Sensor (Diagnose) | Art des Volumes, wie DSM sie meldet |
+| *Laufwerk* Modell | Sensor (Diagnose) | Modellbezeichnung |
+| *Laufwerk* Typ | Sensor (Diagnose) | z. B. `SATA` |
+| *Laufwerk* Größe | Sensor (Diagnose) | Anzeige in TB |
+| *Laufwerk* defekte Sektoren über Schwellwert | Binärsensor | an, wenn DSM mehr defekte Sektoren zählt als der in DSM eingestellte Schwellwert |
+| *Laufwerk* Restlebensdauer unter Schwellwert | Binärsensor | an, wenn die Restlebensdauer (SSD) unter dem in DSM eingestellten Schwellwert liegt |
+
+Volume frei, Dateisystem und Typ, Modell, Typ und Größe der Laufwerke sowie die beiden
+Binärsensoren sind **noch an keinem NAS geprüft**.
 
 ### DSM-Aktualisierung
 
@@ -155,7 +175,7 @@ Stunde. Installiert wird die Aktualisierung in DSM, nicht aus Home Assistant.
 
 | Entität | Typ | Hinweis |
 |---|---|---|
-| DSM-Aktualisierung | Update | installierte und gefundene DSM-Version |
+| DSM-Aktualisierung | Update | installierte und gefundene DSM-Version; bei einem gefundenen Update nennt das Attribut `reboot`, was DSM zum nötigen Neustart meldet (noch nicht geprüft) |
 
 ### Virtual Machine Manager
 

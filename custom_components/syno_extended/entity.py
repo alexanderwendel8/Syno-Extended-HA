@@ -18,14 +18,17 @@ from .api import (
     SynoApiError,
     SynoContainer,
     SynoContainerError,
+    SynoDisk,
     SynoDownloadTaskError,
     SynoProject,
     SynoStorage,
     SynoSystemInfo,
+    SynoUtilization,
     SynoVmGuest,
     SynoVmHost,
     SynoVmmError,
     SynoVmStorage,
+    SynoVolume,
 )
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import (
@@ -204,9 +207,14 @@ class SynoVmmObjectEntity[T: (SynoVmHost, SynoVmStorage)](
 
 
 @callback
-def async_add_object_entities[T: (SynoVmmData, SynoContainerData, SynoStorage)](
+def async_add_object_entities[
+    T: (SynoVmmData, SynoContainerData, SynoStorage, SynoUtilization)
+](
     coordinator: (
-        SynoVmmCoordinator | SynoContainerCoordinator | SynoPollCoordinator[SynoStorage]
+        SynoVmmCoordinator
+        | SynoContainerCoordinator
+        | SynoPollCoordinator[SynoStorage]
+        | SynoPollCoordinator[SynoUtilization]
     ),
     async_add_entities: AddConfigEntryEntitiesCallback,
     get_ids: Callable[[T], Iterable[str]],
@@ -215,7 +223,7 @@ def async_add_object_entities[T: (SynoVmmData, SynoContainerData, SynoStorage)](
     """Add entities for objects of an API group as they appear.
 
     ``create`` returns the entities of one object (machine, host, storage,
-    container, volume or drive).
+    container, volume, drive or network interface).
     Entities of objects that are no longer reported are removed, so the object
     gets new entities if it shows up again. Returns the function that stops
     the tracking; pass it to ``entry.async_on_unload``.
@@ -277,6 +285,29 @@ class SynoPollEntity[T](CoordinatorEntity[SynoPollCoordinator[T]]):
     def available(self) -> bool:
         """Return whether the last update worked."""
         return super().available and self.coordinator.data is not None
+
+
+class SynoStorageEntity(SynoPollEntity[SynoStorage]):
+    """Entity of a volume or drive; belongs to the NAS device."""
+
+    def __init__(
+        self,
+        coordinator: SynoPollCoordinator[SynoStorage],
+        kind: str,
+        item: SynoVolume | SynoDisk,
+        description: EntityDescription,
+    ) -> None:
+        """Initialize the entity; ``kind`` is ``volumes`` or ``disks``."""
+        super().__init__(coordinator, description, f"{kind}_{item.id}", item.name)
+        self._kind = kind
+        self._item_id = item.id
+
+    @property
+    def item(self) -> Any:
+        """Return the volume or drive, None if it is not reported."""
+        if (data := self.coordinator.data) is None:
+            return None
+        return getattr(data, self._kind).get(self._item_id)
 
 
 class SynoDownloadEntity(CoordinatorEntity[SynoDownloadCoordinator]):

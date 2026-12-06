@@ -11,6 +11,18 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 - Speicher: Sensor **Volume *Nummer* frei** je Volume (freier Speicher, berechnet aus Größe
   und belegt; noch an keinem NAS geprüft).
+- Binärsensor **Temperaturwarnung** am NAS-Gerät (aus `SYNO.DSM.Info`).
+- Auslastung: Sensoren je Netzwerkschnittstelle (Download, Upload), Lastdurchschnitt
+  (1, 5 und 15 Minuten), Swap-Auslastung, verfügbarer Arbeitsspeicher und Arbeitsspeicher
+  im Cache (noch an keinem NAS geprüft).
+- Speicher: je Volume Dateisystem und Typ, je Laufwerk Modell, Typ und Größe sowie die
+  Binärsensoren „defekte Sektoren über Schwellwert“ und „Restlebensdauer unter
+  Schwellwert“ (noch an keinem NAS geprüft).
+- DSM-Aktualisierung: Attribut `reboot` an der Update-Entität, wenn ein Update gefunden
+  wurde (noch an keinem NAS geprüft).
+
+Alle neuen Werte stammen aus Antworten, die die Integration schon abruft; es gibt keine
+zusätzlichen Anfragen an das NAS.
 
 ## 0.3.0
 

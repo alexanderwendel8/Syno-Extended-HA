@@ -63,7 +63,9 @@
   (`SYNO.Storage.CGI.Storage`) und DSM-Aktualisierung (`SYNO.Core.Upgrade.Server`) gehören
   zu DSM selbst, nicht zu einem Paket, und sind nicht offiziell dokumentiert. Jede besteht
   aus einer Anfrage: `SynoPollCoordinator`, Entitäten am NAS-Gerät (`SynoPollEntity`),
-  die Update-Entität in `update.py`. Namen und Seriennummern von Volumes und Laufwerken
+  die Update-Entität in `update.py`, Binärsensoren in `binary_sensor.py`; Volumes,
+  Laufwerke und Netzwerkschnittstellen kommen und gehen über `async_add_object_entities`
+  (`SynoStorageEntity`). Namen und Seriennummern von Volumes und Laufwerken
   weder loggen noch in Diagnosedaten ausgeben.
   Neue Gruppe: Schlüssel und Erkennungs-API in `const.py`, Name unter `selector.api_groups`
   in `strings.json` und beiden Übersetzungen, Tabelle im README (beide Sprachen).

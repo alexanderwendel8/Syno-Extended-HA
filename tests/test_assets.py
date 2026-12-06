@@ -15,6 +15,10 @@ from custom_components.syno_extended.api import (
     VMM_HOST_STATES,
     VMM_STORAGE_STATES,
 )
+from custom_components.syno_extended.binary_sensor import (
+    DISK_BINARY_SENSORS,
+    TEMPERATURE_WARNING,
+)
 from custom_components.syno_extended.button import (
     CONTAINER_RESTART,
     DOWNLOAD_BUTTONS,
@@ -26,6 +30,7 @@ from custom_components.syno_extended.sensor import (
     CONTAINER_SENSORS,
     DISK_SENSORS,
     DOWNLOAD_SENSORS,
+    INTERFACE_SENSORS,
     LAST_BOOT,
     PROJECT_SENSORS,
     SYSTEM_SENSORS,
@@ -58,6 +63,7 @@ ALL_SENSORS = (
     *PROJECT_SENSORS,
     LAST_BOOT,
     *UTILIZATION_SENSORS,
+    *INTERFACE_SENSORS,
     *VOLUME_SENSORS,
     *DISK_SENSORS,
 )
@@ -230,6 +236,17 @@ def test_dsm_group_translations() -> None:
             name = entity["sensor"][description.translation_key]["name"]
             assert name.startswith("{name} ")
         assert entity["update"][DSM_UPDATE.translation_key]["name"]
+        for description in INTERFACE_SENSORS:
+            name = entity["sensor"][description.translation_key]["name"]
+            assert name.startswith(("Network {name} ", "Netzwerk {name} "))
+        binary = entity["binary_sensor"]
+        assert binary[TEMPERATURE_WARNING.translation_key]["name"]
+        for description in DISK_BINARY_SENSORS:
+            assert binary[description.translation_key]["name"].startswith("{name} ")
+        assert set(binary) == {
+            TEMPERATURE_WARNING.translation_key,
+            *(description.translation_key for description in DISK_BINARY_SENSORS),
+        }
 
 
 def test_api_groups_are_translated() -> None:

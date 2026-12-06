@@ -33,8 +33,8 @@ from .api import (
     SynoContainer,
     SynoContainerResource,
     SynoDisk,
+    SynoNetworkInterface,
     SynoProject,
-    SynoStorage,
     SynoSystemInfo,
     SynoUtilization,
     SynoVmGuest,
@@ -48,6 +48,7 @@ from .entity import (
     SynoDownloadEntity,
     SynoPollEntity,
     SynoProjectEntity,
+    SynoStorageEntity,
     SynoSystemEntity,
     SynoVmEntity,
     SynoVmmObjectEntity,
@@ -104,19 +105,55 @@ LAST_BOOT = SensorEntityDescription(
 class SynoUtilizationSensorDescription(SensorEntityDescription):
     """Describes a sensor of the load of the NAS."""
 
-    value_fn: Callable[[SynoUtilization], int | None]
+    value_fn: Callable[[SynoUtilization], float | None]
+
+
+@dataclass(frozen=True, kw_only=True)
+class SynoInterfaceSensorDescription(SensorEntityDescription):
+    """Describes a sensor of a network interface."""
+
+    value_fn: Callable[[SynoNetworkInterface], int | None]
+
+
+RATE = {
+    "device_class": SensorDeviceClass.DATA_RATE,
+    "native_unit_of_measurement": UnitOfDataRate.BYTES_PER_SECOND,
+    "suggested_unit_of_measurement": UnitOfDataRate.MEGABYTES_PER_SECOND,
+    "suggested_display_precision": 2,
+    "state_class": SensorStateClass.MEASUREMENT,
+}
 
 
 def _network_sensor(
     key: str, value_fn: Callable[[SynoUtilization], int | None]
 ) -> SynoUtilizationSensorDescription:
     return SynoUtilizationSensorDescription(
+        key=key, translation_key=f"utilization_{key}", value_fn=value_fn, **RATE
+    )
+
+
+def _load_sensor(
+    key: str, value_fn: Callable[[SynoUtilization], float | None]
+) -> SynoUtilizationSensorDescription:
+    return SynoUtilizationSensorDescription(
         key=key,
         translation_key=f"utilization_{key}",
-        device_class=SensorDeviceClass.DATA_RATE,
-        native_unit_of_measurement=UnitOfDataRate.BYTES_PER_SECOND,
-        suggested_unit_of_measurement=UnitOfDataRate.MEGABYTES_PER_SECOND,
+        state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=2,
+        value_fn=value_fn,
+    )
+
+
+def _memory_sensor(
+    key: str, value_fn: Callable[[SynoUtilization], int | None]
+) -> SynoUtilizationSensorDescription:
+    return SynoUtilizationSensorDescription(
+        key=key,
+        translation_key=f"utilization_{key}",
+        device_class=SensorDeviceClass.DATA_SIZE,
+        native_unit_of_measurement=UnitOfInformation.BYTES,
+        suggested_unit_of_measurement=UnitOfInformation.MEBIBYTES,
+        suggested_display_precision=0,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=value_fn,
     )
@@ -139,6 +176,33 @@ UTILIZATION_SENSORS: tuple[SynoUtilizationSensorDescription, ...] = (
     ),
     _network_sensor("network_download", lambda data: data.network_rx),
     _network_sensor("network_upload", lambda data: data.network_tx),
+    _load_sensor("load_1min", lambda data: data.load_1min),
+    _load_sensor("load_5min", lambda data: data.load_5min),
+    _load_sensor("load_15min", lambda data: data.load_15min),
+    SynoUtilizationSensorDescription(
+        key="swap_usage",
+        translation_key="utilization_swap_usage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda data: data.swap_usage,
+    ),
+    _memory_sensor("memory_available", lambda data: data.memory_available_bytes),
+    _memory_sensor("memory_cached", lambda data: data.memory_cached_bytes),
+)
+
+INTERFACE_SENSORS: tuple[SynoInterfaceSensorDescription, ...] = (
+    SynoInterfaceSensorDescription(
+        key="download",
+        translation_key="interface_download",
+        value_fn=lambda interface: interface.rx,
+        **RATE,
+    ),
+    SynoInterfaceSensorDescription(
+        key="upload",
+        translation_key="interface_upload",
+        value_fn=lambda interface: interface.tx,
+        **RATE,
+    ),
 )
 
 
@@ -209,6 +273,18 @@ VOLUME_SENSORS: tuple[SynoVolumeSensorDescription, ...] = (
             else round(volume.used_bytes / volume.size_bytes * 100, 1)
         ),
     ),
+    SynoVolumeSensorDescription(
+        key="file_system",
+        translation_key="volume_file_system",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda volume: _text((volume.fs_type or "",)),
+    ),
+    SynoVolumeSensorDescription(
+        key="type",
+        translation_key="volume_type",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda volume: _text((volume.device_type or "",)),
+    ),
 )
 
 DISK_SENSORS: tuple[SynoDiskSensorDescription, ...] = (
@@ -230,6 +306,28 @@ DISK_SENSORS: tuple[SynoDiskSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda disk: disk.temperature,
+    ),
+    SynoDiskSensorDescription(
+        key="model",
+        translation_key="disk_model",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda disk: _text((disk.model or "",)),
+    ),
+    SynoDiskSensorDescription(
+        key="type",
+        translation_key="disk_type",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda disk: _text((disk.disk_type or "",)),
+    ),
+    SynoDiskSensorDescription(
+        key="size",
+        translation_key="disk_size",
+        device_class=SensorDeviceClass.DATA_SIZE,
+        native_unit_of_measurement=UnitOfInformation.BYTES,
+        suggested_unit_of_measurement=UnitOfInformation.TERABYTES,
+        suggested_display_precision=1,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda disk: disk.size_bytes,
     ),
 )
 
@@ -621,6 +719,17 @@ async def async_setup_entry(
             SynoUtilizationSensor(utilization, description)
             for description in UTILIZATION_SENSORS
         )
+        entry.async_on_unload(
+            async_add_object_entities(
+                utilization,
+                async_add_entities,
+                lambda data: data.interfaces,
+                lambda name: (
+                    SynoInterfaceSensor(utilization, name, description)
+                    for description in INTERFACE_SENSORS
+                ),
+            )
+        )
 
     if (storage := entry.runtime_data.storage_coordinator) is not None:
         entry.async_on_unload(
@@ -749,36 +858,47 @@ class SynoUtilizationSensor(SynoPollEntity[SynoUtilization], SensorEntity):
     entity_description: SynoUtilizationSensorDescription
 
     @property
-    def native_value(self) -> int | None:
+    def native_value(self) -> float | None:
         """Return the value from the latest update."""
         if (data := self.coordinator.data) is None:
             return None
         return self.entity_description.value_fn(data)
 
 
-class SynoStorageSensor(SynoPollEntity[SynoStorage], SensorEntity):
+class SynoInterfaceSensor(SynoPollEntity[SynoUtilization], SensorEntity):
+    """A sensor of a network interface."""
+
+    entity_description: SynoInterfaceSensorDescription
+
+    def __init__(
+        self,
+        coordinator: SynoPollCoordinator[SynoUtilization],
+        name: str,
+        description: SynoInterfaceSensorDescription,
+    ) -> None:
+        """Initialize the sensor of the interface with this name."""
+        super().__init__(coordinator, description, f"interfaces_{name}", name)
+        self._name = name
+
+    @property
+    def native_value(self) -> int | None:
+        """Return the value from the latest update."""
+        if (data := self.coordinator.data) is None or (
+            interface := data.interfaces.get(self._name)
+        ) is None:
+            return None
+        return self.entity_description.value_fn(interface)
+
+
+class SynoStorageSensor(SynoStorageEntity, SensorEntity):
     """A sensor of a volume or drive."""
 
     entity_description: SynoVolumeSensorDescription | SynoDiskSensorDescription
 
-    def __init__(
-        self,
-        coordinator: SynoPollCoordinator[SynoStorage],
-        kind: str,
-        item: SynoVolume | SynoDisk,
-        description: SynoVolumeSensorDescription | SynoDiskSensorDescription,
-    ) -> None:
-        """Initialize the sensor; ``kind`` is ``volumes`` or ``disks``."""
-        super().__init__(coordinator, description, f"{kind}_{item.id}", item.name)
-        self._kind = kind
-        self._item_id = item.id
-
     @property
     def native_value(self) -> float | str | None:
         """Return the value from the latest update."""
-        if (data := self.coordinator.data) is None or (
-            item := getattr(data, self._kind).get(self._item_id)
-        ) is None:
+        if (item := self.item) is None:
             return None
         return self.entity_description.value_fn(item)
 

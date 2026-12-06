@@ -70,12 +70,26 @@ async def test_utilization(
     assert hass.states.get("sensor.ds920_memory_usage").state == "41"
     assert hass.states.get("sensor.ds920_network_download").state == "3.0"
     assert hass.states.get("sensor.ds920_network_upload").state == "0.4"
+    assert hass.states.get("sensor.ds920_load_average_1_min").state == "0.55"
+    assert hass.states.get("sensor.ds920_load_average_15_min").state == "1.25"
+    assert hass.states.get("sensor.ds920_swap_usage").state == "3"
+    assert hass.states.get("sensor.ds920_memory_available").state == "2048.0"
+    assert hass.states.get("sensor.ds920_memory_cached").state == "1024.0"
+    # Each network interface on its own.
+    assert hass.states.get("sensor.ds920_network_eth0_download").state == "2.0"
+    assert hass.states.get("sensor.ds920_network_eth0_upload").state == "0.3"
+    assert (
+        er.async_get(hass).async_get("sensor.ds920_network_eth0_upload").unique_id
+        == f"{SERIAL}_utilization_interfaces_eth0_upload"
+    )
     registry = er.async_get(hass)
     assert registry.async_get(CPU).unique_id == f"{SERIAL}_utilization_cpu_load"
 
+    # An interface that is no longer reported loses its entities.
     mock_api["utilization"].return_value = SynoUtilization()
     await _poll(hass)
     assert hass.states.get(CPU).state == STATE_UNKNOWN
+    assert hass.states.get("sensor.ds920_network_eth0_download") is None
 
     # A missing permission does not ask for a new login.
     mock_api["utilization"].side_effect = SynoPermissionDenied("denied")
@@ -116,6 +130,19 @@ async def test_storage(
     assert hass.states.get("sensor.ds920_drive_1_status").state == "normal"
     assert hass.states.get("sensor.ds920_drive_1_smart_status").state == "normal"
     assert hass.states.get(DISK_TEMPERATURE).state == "35"
+    assert hass.states.get("sensor.ds920_volume_1_file_system").state == "btrfs"
+    assert hass.states.get("sensor.ds920_volume_1_type").state == "basic"
+    assert hass.states.get("sensor.ds920_drive_1_model").state == "WD100EFAX"
+    assert hass.states.get("sensor.ds920_drive_1_type").state == "SATA"
+    assert hass.states.get("sensor.ds920_drive_1_size").state == "10.0"
+    bad_sectors = "binary_sensor.ds920_drive_1_bad_sectors_above_threshold"
+    assert hass.states.get(bad_sectors).state == STATE_OFF
+    assert (
+        hass.states.get(
+            "binary_sensor.ds920_drive_1_remaining_life_below_threshold"
+        ).state
+        == STATE_ON
+    )
     registry = er.async_get(hass)
     assert (
         registry.async_get(VOLUME_STATUS).unique_id
@@ -140,6 +167,7 @@ async def test_storage(
     assert hass.states.get("sensor.ds920_volume_1_usage").state == STATE_UNKNOWN
     assert hass.states.get("sensor.ds920_volume_1_free").state == "0.0"
     assert hass.states.get(DISK_TEMPERATURE) is None
+    assert hass.states.get(bad_sectors) is None
     assert registry.async_get(DISK_TEMPERATURE) is None
 
     # Names of volumes and drives are not part of the diagnostics.
@@ -195,6 +223,7 @@ async def test_dsm_update(
     assert state.attributes["latest_version"] == "DSM 7.3-81180"
     # Installed in DSM, not from Home Assistant.
     assert state.attributes["supported_features"] == 0
+    assert state.attributes["reboot"] == "now"
     assert er.async_get(hass).async_get(UPDATE).unique_id == f"{SERIAL}_dsm_update_dsm"
 
     # Searched for once an hour at most.
@@ -211,3 +240,4 @@ async def test_dsm_update(
     assert state.state == STATE_OFF
     assert state.attributes["installed_version"] == "DSM 7.3-81180"
     assert state.attributes["latest_version"] == "DSM 7.3-81180"
+    assert "reboot" not in state.attributes

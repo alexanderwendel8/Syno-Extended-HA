@@ -29,7 +29,7 @@ NAS answered requests with both in the body with error code 119.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import logging
 from typing import Any
@@ -382,6 +382,8 @@ class SynoSystemInfo:
     ram_mb: int | None = None
     # Seconds since the NAS was started.
     uptime: int | None = None
+    # Whether DSM warns about the system temperature.
+    temperature_warn: bool | None = None
 
     @classmethod
     def from_api(cls, data: Mapping[str, Any]) -> SynoSystemInfo:
@@ -398,7 +400,29 @@ class SynoSystemInfo:
             temperature=_field(data, "temperature", int),
             ram_mb=_field(data, "ram", int),
             uptime=_field(data, "uptime", int),
+            temperature_warn=_field(data, "temperature_warn", bool),
         )
+
+
+def _kib(data: Mapping[str, Any], key: str) -> int | None:
+    """Return a size DSM reports in KiB, in bytes."""
+    value = _field(data, key, int)
+    return None if value is None else value * 1024
+
+
+def _load_average(data: Mapping[str, Any], key: str) -> float | None:
+    """Return a load average; DSM reports it multiplied by 100."""
+    value = _field(data, key, int)
+    return None if value is None else value / 100
+
+
+@dataclass(frozen=True, slots=True)
+class SynoNetworkInterface:
+    """Throughput of a network interface, bytes per second."""
+
+    name: str
+    rx: int | None = None
+    tx: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -411,6 +435,15 @@ class SynoUtilization:
     # All network interfaces together, bytes per second.
     network_rx: int | None = None
     network_tx: int | None = None
+    # Load averages of the last 1, 5 and 15 minutes.
+    load_1min: float | None = None
+    load_5min: float | None = None
+    load_15min: float | None = None
+    swap_usage: int | None = None
+    memory_available_bytes: int | None = None
+    memory_cached_bytes: int | None = None
+    # The single interfaces by name (e.g. "eth0"), without the sum.
+    interfaces: dict[str, SynoNetworkInterface] = field(default_factory=dict)
 
     @classmethod
     def from_api(cls, data: Any) -> SynoUtilization:
@@ -423,21 +456,27 @@ class SynoUtilization:
             for key in ("user_load", "system_load", "other_load")
             if (load := _field(cpu, key, int)) is not None
         ]
-        total = next(
-            (
-                entry
-                for entry in _field(data, "network", list) or ()
-                if isinstance(entry, Mapping) and entry.get("device") == "total"
-            ),
-            {},
-        )
+        memory = _field(data, "memory", Mapping) or {}
+        devices = {
+            name: SynoNetworkInterface(
+                name, _field(entry, "rx", int), _field(entry, "tx", int)
+            )
+            for entry in _field(data, "network", list) or ()
+            if isinstance(entry, Mapping) and (name := _field(entry, "device", str))
+        }
+        total = devices.pop("total", SynoNetworkInterface("total"))
         return cls(
             cpu_load=sum(loads) if loads else None,
-            memory_usage=_field(
-                _field(data, "memory", Mapping) or {}, "real_usage", int
-            ),
-            network_rx=_field(total, "rx", int),
-            network_tx=_field(total, "tx", int),
+            memory_usage=_field(memory, "real_usage", int),
+            network_rx=total.rx,
+            network_tx=total.tx,
+            load_1min=_load_average(cpu, "1min_load"),
+            load_5min=_load_average(cpu, "5min_load"),
+            load_15min=_load_average(cpu, "15min_load"),
+            swap_usage=_field(memory, "swap_usage", int),
+            memory_available_bytes=_kib(memory, "avail_real"),
+            memory_cached_bytes=_kib(memory, "cached"),
+            interfaces=devices,
         )
 
 
@@ -460,6 +499,9 @@ class SynoVolume:
     status: str | None = None
     size_bytes: int | None = None
     used_bytes: int | None = None
+    fs_type: str | None = None
+    # Kind of the volume as DSM names it, e.g. "shr_without_disk_protect".
+    device_type: str | None = None
 
     @property
     def name(self) -> str:
@@ -477,6 +519,8 @@ class SynoVolume:
             status=_field(data, "status", str),
             size_bytes=_size(size, "total"),
             used_bytes=_size(size, "used"),
+            fs_type=_field(data, "fs_type", str),
+            device_type=_field(data, "device_type", str),
         )
 
 
@@ -489,6 +533,14 @@ class SynoDisk:
     status: str | None = None
     smart_status: str | None = None
     temperature: int | None = None
+    model: str | None = None
+    # Kind of the drive as DSM names it, e.g. "SATA".
+    disk_type: str | None = None
+    size_bytes: int | None = None
+    # More bad sectors than the threshold set in DSM.
+    bad_sectors_exceeded: bool | None = None
+    # Remaining life (SSD) below the threshold set in DSM.
+    remaining_life_low: bool | None = None
 
     @classmethod
     def from_api(cls, data: Any) -> SynoDisk:
@@ -501,6 +553,11 @@ class SynoDisk:
             status=_field(data, "status", str),
             smart_status=_field(data, "smart_status", str),
             temperature=_field(data, "temp", int),
+            model=_field(data, "model", str),
+            disk_type=_field(data, "diskType", str),
+            size_bytes=_size(data, "size_total"),
+            bad_sectors_exceeded=_field(data, "exceed_bad_sector_thr", bool),
+            remaining_life_low=_field(data, "below_remain_life_thr", bool),
         )
 
 
@@ -519,6 +576,8 @@ class SynoDsmUpdate:
     available: bool
     # Version of the update, None if there is none.
     version: str | None = None
+    # What DSM says about the restart the update needs, as reported.
+    reboot: str | None = None
 
     @classmethod
     def from_api(cls, data: Any) -> SynoDsmUpdate:
@@ -530,7 +589,11 @@ class SynoDsmUpdate:
             or (available := _field(data, "available", bool)) is None
         ):
             raise SynoResponseError(f"{API_UPGRADE}: field 'available' is missing")
-        return cls(available=available, version=_field(data, "version", str))
+        return cls(
+            available=available,
+            version=_field(data, "version", str),
+            reboot=_field(data, "reboot", str),
+        )
 
 
 def _values[T](entries: list[Any] | None, key: str, expected: type[T]) -> tuple[T, ...]:

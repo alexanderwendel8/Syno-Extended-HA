@@ -87,6 +87,17 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "temperature_warning": {
+        "name": "Temperature warning"
+      },
+      "disk_bad_sectors": {
+        "name": "{name} bad sectors above threshold"
+      },
+      "disk_remaining_life": {
+        "name": "{name} remaining life below threshold"
+      }
+    },
     "sensor": {
       "memory": {
         "name": "Installed memory"
@@ -288,6 +299,45 @@
       },
       "disk_temperature": {
         "name": "{name} temperature"
+      },
+      "utilization_load_1min": {
+        "name": "Load average (1 min)"
+      },
+      "utilization_load_5min": {
+        "name": "Load average (5 min)"
+      },
+      "utilization_load_15min": {
+        "name": "Load average (15 min)"
+      },
+      "utilization_swap_usage": {
+        "name": "Swap usage"
+      },
+      "utilization_memory_available": {
+        "name": "Memory available"
+      },
+      "utilization_memory_cached": {
+        "name": "Memory cached"
+      },
+      "interface_download": {
+        "name": "Network {name} download"
+      },
+      "interface_upload": {
+        "name": "Network {name} upload"
+      },
+      "volume_file_system": {
+        "name": "Volume {name} file system"
+      },
+      "volume_type": {
+        "name": "Volume {name} type"
+      },
+      "disk_model": {
+        "name": "{name} model"
+      },
+      "disk_type": {
+        "name": "{name} type"
+      },
+      "disk_size": {
+        "name": "{name} size"
       }
     },
     "switch": {
