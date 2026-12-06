@@ -7,16 +7,23 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ## Unreleased
 
+## 0.3.0
+
+Neue API-Gruppen von DSM selbst: Auslastung, Speicher (Volumes und Laufwerke) und
+DSM-Aktualisierung, dazu der Sensor Letzter Start. **An einer DS718+ mit einem Volume und
+einem Laufwerk geprüft; für die drei APIs gibt es keine offizielle Dokumentation von
+Synology.**
+
 ### Neu
 
-- API-Gruppe **Auslastung** (wählbar, **noch an keinem NAS geprüft**): Sensoren
+- API-Gruppe **Auslastung** (wählbar, **an einer DS718+ geprüft**): Sensoren
   CPU-Auslastung, Arbeitsspeicherauslastung, Netzwerk-Download und Netzwerk-Upload am
   NAS-Gerät (`SYNO.Core.System.Utilization`).
-- API-Gruppe **Speicher** (wählbar, **noch an keinem NAS geprüft**): je Volume Status,
+- API-Gruppe **Speicher** (wählbar, **an einer DS718+ geprüft**): je Volume Status,
   belegt, Größe und Belegung, je Laufwerk Status, SMART-Status und Temperatur
   (`SYNO.Storage.CGI.Storage`, Abruf höchstens alle fünf Minuten). Die Diagnosedaten
   enthalten nur Zustände.
-- API-Gruppe **DSM-Aktualisierung** (wählbar, **noch an keinem NAS geprüft**): eine
+- API-Gruppe **DSM-Aktualisierung** (wählbar, **an einer DS718+ geprüft**): eine
   Update-Entität zeigt, ob DSM eine neue Version gefunden hat (`SYNO.Core.Upgrade.Server`,
   Suche höchstens einmal je Stunde). Installiert wird weiterhin in DSM.
 - Sensor **Letzter Start** (Diagnose) am NAS-Gerät, berechnet aus der Laufzeit, die
@@ -29,6 +36,10 @@ die Einrichtung noch die anderen Gruppen.
 ### Dokumentation
 
 - README: Als getestete Version steht jetzt 0.2.0.
+- README: Auslastung, Speicher und DSM-Aktualisierung sind an einer DS718+ geprüft (ein
+  Volume, ein Laufwerk, kein Update vorhanden); getestete Version ist 0.3.0b1. Ungeprüft
+  bleiben ein Konto ohne Administratorrechte, ein gefundenes Update und andere Zustände
+  als `normal`.
 
 ## 0.2.0
 

@@ -28,8 +28,8 @@ Getestet an einem Gerät:
 | Umgebung | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.2.0 (Abfragen); Schalter, Knöpfe und Aktion mit den Vorabversionen 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (Container) und 0.2.0b2 (Projekte) |
-| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 mit zwei Aufgaben, Container Manager mit einem Projekt und einem Container |
+| Syno Extended | 0.3.0b1 (Abfragen); Schalter, Knöpfe und Aktion mit den Vorabversionen 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (Container) und 0.2.0b2 (Projekte) |
+| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 mit zwei Aufgaben, Container Manager mit einem Projekt und einem Container, ein Volume und ein Laufwerk |
 
 Geprüft sind Einrichtung, Systemsensoren, die Entitäten für Virtual Machine Manager,
 Einschalten, *Ausschalten erzwingen* und die Auswahl *Autostart* (Aus, Letzter Zustand),
@@ -89,9 +89,9 @@ erscheint bei *Neu konfigurieren*, vorbelegt mit der bisherigen Auswahl.
 | Container Manager | Container Manager (früher Docker) | Entitäten siehe [Container Manager](#container-manager) |
 | Download Station | Download Station | Entitäten siehe [Download Station](#download-station) |
 | Virtual Machine Manager | Virtual Machine Manager | Entitäten siehe [Virtual Machine Manager](#virtual-machine-manager) |
-| Auslastung (CPU, Arbeitsspeicher, Netzwerk) | keins, DSM selbst | Entitäten siehe [Auslastung](#auslastung); **noch an keinem NAS geprüft** |
-| Speicher (Volumes und Laufwerke) | keins, DSM selbst | Entitäten siehe [Speicher](#speicher); **noch an keinem NAS geprüft** |
-| DSM-Aktualisierung | keins, DSM selbst | Entität siehe [DSM-Aktualisierung](#dsm-aktualisierung); **noch an keinem NAS geprüft** |
+| Auslastung (CPU, Arbeitsspeicher, Netzwerk) | keins, DSM selbst | Entitäten siehe [Auslastung](#auslastung); an einer DS718+ geprüft |
+| Speicher (Volumes und Laufwerke) | keins, DSM selbst | Entitäten siehe [Speicher](#speicher); an einer DS718+ geprüft |
+| DSM-Aktualisierung | keins, DSM selbst | Entität siehe [DSM-Aktualisierung](#dsm-aktualisierung); an einer DS718+ geprüft |
 
 Die allgemeinen Systeminformationen (Modell, Seriennummer, DSM-Version, Temperatur)
 werden immer gelesen und sind keine Gruppe.
@@ -113,7 +113,7 @@ Home Assistant nach dem neuen.
 ### Auslastung
 
 Mit der API-Gruppe **Auslastung** zeigt das NAS-Gerät, was auch der Ressourcen-Monitor
-von DSM zeigt. **Noch an keinem NAS geprüft.** Für `SYNO.Core.System.Utilization` gibt es
+von DSM zeigt. **An einer DS718+ geprüft (ein Volume, ein Laufwerk, kein Update vorhanden).** Für `SYNO.Core.System.Utilization` gibt es
 keine offizielle API-Dokumentation von Synology; das DSM-Konto muss voraussichtlich
 Administrator sein. Fehlt die Berechtigung, sind die Entitäten nicht verfügbar, alles
 andere läuft weiter.
@@ -128,7 +128,7 @@ andere läuft weiter.
 ### Speicher
 
 Mit der API-Gruppe **Speicher** bekommt das NAS-Gerät Sensoren je Volume und je Laufwerk.
-**Noch an keinem NAS geprüft.** Für `SYNO.Storage.CGI.Storage` gibt es keine offizielle
+**An einer DS718+ geprüft (ein Volume, ein Laufwerk, kein Update vorhanden).** Für `SYNO.Storage.CGI.Storage` gibt es keine offizielle
 API-Dokumentation von Synology; das DSM-Konto muss voraussichtlich Administrator sein.
 Abgerufen wird höchstens alle fünf Minuten. Die Zustände erscheinen so, wie DSM sie
 meldet (z. B. `normal`), weil es keine dokumentierte Liste gibt. Seriennummern der
@@ -147,7 +147,7 @@ Laufwerke werden nicht ausgelesen; die Diagnosedaten enthalten nur Zustände.
 ### DSM-Aktualisierung
 
 Mit der API-Gruppe **DSM-Aktualisierung** zeigt eine Update-Entität, ob DSM eine neue
-Version für sich gefunden hat. **Noch an keinem NAS geprüft.** Für
+Version für sich gefunden hat. **An einer DS718+ geprüft (ein Volume, ein Laufwerk, kein Update vorhanden).** Für
 `SYNO.Core.Upgrade.Server` gibt es keine offizielle API-Dokumentation von Synology; das
 DSM-Konto muss voraussichtlich Administrator sein. Gesucht wird höchstens einmal je
 Stunde. Installiert wird die Aktualisierung in DSM, nicht aus Home Assistant.

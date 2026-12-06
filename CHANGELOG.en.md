@@ -7,16 +7,22 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+## 0.3.0
+
+New API groups of DSM itself: utilization, storage (volumes and drives) and DSM update,
+plus the sensor Last boot. **Checked on a DS718+ with one volume and one drive; there is
+no official documentation from Synology for the three APIs.**
+
 ### New
 
-- API group **Utilization** (selectable, **not yet checked on a NAS**): sensors CPU load,
+- API group **Utilization** (selectable, **checked on a DS718+**): sensors CPU load,
   memory usage, network download and network upload on the NAS device
   (`SYNO.Core.System.Utilization`).
-- API group **Storage** (selectable, **not yet checked on a NAS**): status, used, size
+- API group **Storage** (selectable, **checked on a DS718+**): status, used, size
   and usage per volume, status, SMART status and temperature per drive
   (`SYNO.Storage.CGI.Storage`, fetched every five minutes at most). The diagnostics only
   contain states.
-- API group **DSM update** (selectable, **not yet checked on a NAS**): an update entity
+- API group **DSM update** (selectable, **checked on a DS718+**): an update entity
   shows whether DSM found a new version (`SYNO.Core.Upgrade.Server`, searched once an
   hour at most). Installing still happens in DSM.
 - Sensor **Last boot** (diagnostic) on the NAS device, calculated from the uptime
@@ -29,6 +35,9 @@ other groups.
 ### Documentation
 
 - README: the tested version is now 0.2.0.
+- README: utilization, storage and DSM update are checked on a DS718+ (one volume, one
+  drive, no update available); the tested version is 0.3.0b1. Still unchecked: an account
+  without administrator rights, an update that was found and states other than `normal`.
 
 ## 0.2.0
 
