@@ -21,6 +21,10 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 - DSM-Aktualisierung: Attribut `reboot` an der Update-Entität, wenn ein Update gefunden
   wurde (noch an keinem NAS geprüft).
 
+- Diagnosedaten: Für die Gruppe Speicher stehen dort die Namen der Felder, die das NAS je
+  Volume und Laufwerk meldet, mit dem Datentyp ihrer Werte (keine Werte). Die API ist nicht
+  dokumentiert; so lässt sich klären, was ein NAS tatsächlich liefert.
+
 Alle neuen Werte stammen aus Antworten, die die Integration schon abruft; es gibt keine
 zusätzlichen Anfragen an das NAS.
 

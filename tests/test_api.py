@@ -1338,13 +1338,39 @@ async def test_storage() -> None:
             ),
             "sdb": SynoDisk(id="sdb", name="sdb"),
         },
+        field_types={
+            "volumes": {
+                "device_type": "str",
+                "fs_type": "str",
+                "id": "str",
+                "size": "dict",
+                "status": "str",
+            },
+            "disks": {
+                "below_remain_life_thr": "bool",
+                "diskType": "str",
+                "exceed_bad_sector_thr": "bool",
+                "id": "str",
+                "model": "str",
+                "name": "str",
+                "serial": "str",
+                "size_total": "str",
+                "smart_status": "str",
+                "status": "str",
+                "temp": "int",
+            },
+        },
     )
+    # Names of fields and types, never a value.
+    assert "secret" not in str(storage.field_types)
     assert storage.volumes["volume_1"].name == "1"
     assert storage.volumes["pool"].name == "pool"
     assert SynoVolume(id="volume_").name == "volume_"
     assert calls(client)[-1][1]["api"] == "SYNO.Storage.CGI.Storage"
     assert calls(client)[-1][1]["method"] == "load_info"
-    assert await client.async_get_storage() == SynoStorage(volumes={}, disks={})
+    assert await client.async_get_storage() == SynoStorage(
+        volumes={}, disks={}, field_types={"volumes": {}, "disks": {}}
+    )
     for _ in range(2):
         with pytest.raises(SynoResponseError):
             await client.async_get_storage()

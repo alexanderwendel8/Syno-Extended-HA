@@ -127,6 +127,8 @@ async def async_get_config_entry_diagnostics(
                         "disk_states": sorted(
                             str(disk.status) for disk in storage.data.disks.values()
                         ),
+                        # Names and value types of the reported fields.
+                        "field_types": storage.data.field_types,
                     }
                 ),
             }
