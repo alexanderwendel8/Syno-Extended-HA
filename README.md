@@ -28,7 +28,7 @@ Getestet an einem Gerät:
 | Umgebung | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.3.0b1 (Abfragen); Schalter, Knöpfe und Aktion mit den Vorabversionen 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (Container) und 0.2.0b2 (Projekte) |
+| Syno Extended | 0.3.1b3 (Abfragen); Schalter, Knöpfe und Aktion mit den Vorabversionen 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (Container) und 0.2.0b2 (Projekte) |
 | Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 mit zwei Aufgaben, Container Manager mit einem Projekt und einem Container, ein Volume und ein Laufwerk |
 
 Geprüft sind Einrichtung, Systemsensoren, die Entitäten für Virtual Machine Manager,
@@ -133,7 +133,7 @@ andere läuft weiter.
 | Arbeitsspeicher im Cache | Sensor | Anzeige in MiB |
 
 Die Sensoren je Schnittstelle, Lastdurchschnitt, Swap und die beiden Arbeitsspeicher-Werte
-sind an einer DS718+ mit der Vorabversion 0.3.1b1 geprüft.
+sind an einer DS718+ geprüft.
 
 ### Speicher
 
@@ -171,9 +171,11 @@ Laufwerke werden nicht ausgelesen; die Diagnosedaten enthalten nur Zustände.
 
 Binärsensoren entstehen nur, wenn das NAS das zugehörige Feld meldet; das hängt von der
 DSM-Version ab. Volume frei, Dateisystem und Typ, Modell, Typ und Größe der Laufwerke und
-der Binärsensor Restlebensdauer sind an einer DS718+ mit der Vorabversion 0.3.1b1
-geprüft. Firmware, Kompatibilität, fehlerhafte Sektoren, RAID-Typ, schreibgeschützt,
-verschlüsselt und SSD sind **noch an keinem NAS geprüft**.
+der Binärsensor Restlebensdauer sowie Firmware, Kompatibilität, RAID-Typ,
+schreibgeschützt, verschlüsselt und SSD sind an einer DS718+ geprüft (ein Volume, eine
+Festplatte ohne Fehler). Der Sensor fehlerhafte Sektoren zeigt dort 0; ob das Feld `unc`
+wirklich die fehlerhaften Sektoren zählt, ist **nicht bestätigt**, weil ein Laufwerk mit
+Fehlern zum Vergleich fehlt.
 
 ### DSM-Aktualisierung
 

@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ## Unreleased
 
+## 0.3.1
+
+Weitere Werte aus Antworten, die die Integration schon abruft: freier Speicher,
+Laufwerks- und Volume-Details, Netzwerkschnittstellen, Lastdurchschnitt und
+Temperaturwarnung. **An einer DS718+ mit einem Volume und einer Festplatte geprüft.**
+
 ### Neu
 
 - Speicher: Sensor **Volume *Nummer* frei** je Volume (freier Speicher, berechnet aus Größe
@@ -21,7 +27,8 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
   Sektoren nicht).
 - Speicher: je Laufwerk Sensoren fehlerhafte Sektoren, Firmware und Kompatibilität und der
   Binärsensor SSD; je Volume der Sensor RAID-Typ und die Binärsensoren schreibgeschützt
-  und verschlüsselt (noch an keinem NAS geprüft). Binärsensoren entstehen nur noch, wenn
+  und verschlüsselt (an einer DS718+ geprüft; die Bedeutung des Felds hinter „fehlerhafte
+  Sektoren“ ist nicht bestätigt). Binärsensoren entstehen nur noch, wenn
   das NAS das zugehörige Feld meldet; ein zuvor angelegter ohne Feld wird entfernt.
 - DSM-Aktualisierung: Attribut `reboot` an der Update-Entität, wenn ein Update gefunden
   wurde (noch an keinem NAS geprüft).
