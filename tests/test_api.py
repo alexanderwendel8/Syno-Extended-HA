@@ -17,21 +17,26 @@ from custom_components.syno_extended.api import (
     SynoContainer,
     SynoContainerError,
     SynoContainerResource,
+    SynoDisk,
     SynoDownloadCreateError,
     SynoDownloadInfo,
     SynoDownloadStatistic,
     SynoDownloadTask,
     SynoDownloadTaskError,
+    SynoDsmUpdate,
     SynoInvalidAuth,
     SynoOtpRequired,
     SynoPermissionDenied,
     SynoProject,
     SynoResponseError,
+    SynoStorage,
     SynoSystemInfo,
+    SynoUtilization,
     SynoVmGuest,
     SynoVmHost,
     SynoVmmError,
     SynoVmStorage,
+    SynoVolume,
     async_create_api_client,
 )
 
@@ -163,6 +168,7 @@ async def test_system_info_logs_in_first() -> None:
         version_string="DSM 7.2.2-72806 Update 4",
         temperature=41,
         ram_mb=8192,
+        uptime=1234,
     )
     discover, login, getinfo = calls(client)
     assert discover[0] == "https://nas.local:5001/webapi/entry.cgi"
@@ -176,7 +182,9 @@ async def test_system_info_logs_in_first() -> None:
             "SYNO.Virtualization.API.Storage,SYNO.DownloadStation.Info,"
             "SYNO.DownloadStation.Schedule,SYNO.DownloadStation.Statistic,"
             "SYNO.DownloadStation.Task,SYNO.Docker.Container,"
-            "SYNO.Docker.Container.Resource,SYNO.Docker.Project"
+            "SYNO.Docker.Container.Resource,SYNO.Docker.Project,"
+            "SYNO.Core.System.Utilization,SYNO.Storage.CGI.Storage,"
+            "SYNO.Core.Upgrade.Server"
         ),
     }
     assert login[0] == "https://nas.local:5001/webapi/entry.cgi"
@@ -1185,3 +1193,137 @@ async def test_project_action() -> None:
     assert err.value.code == 2102
     with pytest.raises(ValueError):
         await client.async_project_action("project-1", "build")
+
+
+DSM_API_INFO = {
+    "success": True,
+    "data": {
+        **API_INFO["data"],
+        **{
+            name: {"path": "entry.cgi", "maxVersion": 3}
+            for name in (
+                "SYNO.Core.System.Utilization",
+                "SYNO.Storage.CGI.Storage",
+                "SYNO.Core.Upgrade.Server",
+            )
+        },
+    },
+}
+
+
+async def test_utilization() -> None:
+    """CPU, memory and the sum of all network interfaces are read."""
+    client = make_client(
+        DSM_API_INFO,
+        LOGIN,
+        ok(
+            cpu={"user_load": 7, "system_load": 3, "other_load": 2, "1min_load": 55},
+            memory={"real_usage": 41, "total_real": 10000000},
+            network=[
+                {"device": "eth0", "rx": 1, "tx": 2},
+                "nonsense",
+                {"device": "total", "rx": 3000, "tx": 400},
+            ],
+        ),
+        ok(cpu={"user_load": "7"}, network={}),
+        {"success": True, "data": []},
+    )
+    assert await client.async_get_utilization() == SynoUtilization(
+        cpu_load=12, memory_usage=41, network_rx=3000, network_tx=400
+    )
+    assert calls(client)[-1][1] == {
+        "api": "SYNO.Core.System.Utilization",
+        "version": 1,
+        "method": "get",
+        "_sid": "session-1",
+        "SynoToken": "token-1",
+    }
+    # Fields the NAS does not report are unknown.
+    assert await client.async_get_utilization() == SynoUtilization()
+    with pytest.raises(SynoResponseError):
+        await client.async_get_utilization()
+
+
+async def test_storage() -> None:
+    """Volumes and drives are read; sizes come as text."""
+    client = make_client(
+        DSM_API_INFO,
+        LOGIN,
+        ok(
+            volumes=[
+                {
+                    "id": "volume_1",
+                    "status": "normal",
+                    "size": {"total": "4000", "used": "1000"},
+                },
+                {"id": "pool", "size": {"total": "many", "used": True}},
+                {"status": "normal"},
+                "nonsense",
+            ],
+            disks=[
+                {
+                    "id": "sda",
+                    "name": "Drive 1",
+                    "status": "normal",
+                    "smart_status": "normal",
+                    "temp": 35,
+                    "serial": "secret",
+                },
+                {"id": "sdb"},
+                {"name": "Drive 3"},
+            ],
+        ),
+        # Only one of the lists.
+        ok(disks=[]),
+        ok(other=1),
+        {"success": True, "data": []},
+    )
+    storage = await client.async_get_storage()
+    assert storage == SynoStorage(
+        volumes={
+            "volume_1": SynoVolume(
+                id="volume_1", status="normal", size_bytes=4000, used_bytes=1000
+            ),
+            "pool": SynoVolume(id="pool"),
+        },
+        disks={
+            "sda": SynoDisk(
+                id="sda",
+                name="Drive 1",
+                status="normal",
+                smart_status="normal",
+                temperature=35,
+            ),
+            "sdb": SynoDisk(id="sdb", name="sdb"),
+        },
+    )
+    assert storage.volumes["volume_1"].name == "1"
+    assert storage.volumes["pool"].name == "pool"
+    assert SynoVolume(id="volume_").name == "volume_"
+    assert calls(client)[-1][1]["api"] == "SYNO.Storage.CGI.Storage"
+    assert calls(client)[-1][1]["method"] == "load_info"
+    assert await client.async_get_storage() == SynoStorage(volumes={}, disks={})
+    for _ in range(2):
+        with pytest.raises(SynoResponseError):
+            await client.async_get_storage()
+
+
+async def test_dsm_update() -> None:
+    """The result of the search for a DSM update is read in both layouts."""
+    client = make_client(
+        DSM_API_INFO,
+        LOGIN,
+        ok(update={"available": True, "version": "DSM 7.3-81180"}),
+        ok(available=False),
+        ok(update={"version": "DSM 7.3-81180"}),
+        {"success": True, "data": None},
+    )
+    assert await client.async_get_dsm_update() == SynoDsmUpdate(
+        available=True, version="DSM 7.3-81180"
+    )
+    assert calls(client)[-1][1]["api"] == "SYNO.Core.Upgrade.Server"
+    assert calls(client)[-1][1]["method"] == "check"
+    assert await client.async_get_dsm_update() == SynoDsmUpdate(available=False)
+    for _ in range(2):
+        with pytest.raises(SynoResponseError):
+            await client.async_get_dsm_update()

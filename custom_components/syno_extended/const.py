@@ -17,6 +17,9 @@ DEFAULT_VERIFY_SSL: Final = True
 CONF_API_GROUPS: Final = "api_groups"
 GROUP_CONTAINER_MANAGER: Final = "container_manager"
 GROUP_DOWNLOAD_STATION: Final = "download_station"
+GROUP_DSM_UPDATE: Final = "dsm_update"
+GROUP_STORAGE: Final = "storage"
+GROUP_UTILIZATION: Final = "utilization"
 GROUP_VIRTUAL_MACHINE_MANAGER: Final = "virtual_machine_manager"
 # Group -> API that tells whether the NAS offers the group (SYNO.API.Info), i.e.
 # whether the package is installed. Names from the official guides
@@ -26,6 +29,11 @@ API_GROUPS: Final[dict[str, str]] = {
     GROUP_CONTAINER_MANAGER: "SYNO.Docker.Container",
     GROUP_DOWNLOAD_STATION: "SYNO.DownloadStation.Info",
     GROUP_VIRTUAL_MACHINE_MANAGER: "SYNO.Virtualization.API.Guest",
+    # Functions of DSM itself, not of a package. They are groups because their
+    # APIs are undocumented and presumably need an administrator account.
+    GROUP_UTILIZATION: "SYNO.Core.System.Utilization",
+    GROUP_STORAGE: "SYNO.Storage.CGI.Storage",
+    GROUP_DSM_UPDATE: "SYNO.Core.Upgrade.Server",
 }
 
 # Polling interval in seconds. The DSM Web API offers no push mechanism.

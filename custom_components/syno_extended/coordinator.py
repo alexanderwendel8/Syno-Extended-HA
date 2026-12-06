@@ -5,9 +5,9 @@ The DSM Web API has no push mechanism, so data is polled.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 import inspect
 import logging
 from typing import TYPE_CHECKING, Any
@@ -17,6 +17,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import (
     SynoApiClient,
@@ -49,6 +50,16 @@ FOLLOW_UP_SECONDS = 10
 
 PROJECT_MODEL = "Project"
 
+# The start of the NAS is calculated from its uptime at every update. A new
+# value only counts if it differs by more than this from the last one, so that
+# the timestamp does not change with the duration of a request.
+LAST_BOOT_TOLERANCE = timedelta(minutes=2)
+# Volumes and drives change slowly and DSM takes a moment to list them; a DSM
+# update is searched for even less often. Seconds; a longer polling interval
+# set in the options wins.
+STORAGE_MIN_INTERVAL = 300
+DSM_UPDATE_MIN_INTERVAL = 3600
+
 # Home Assistant 2026.8+ links child devices by the parent's registry ID
 # (`via_device_id`); `via_device` (parent identifier) is deprecated there and
 # removed in 2027.8. Older versions only know `via_device`.
@@ -79,15 +90,29 @@ class SynoSystemCoordinator(DataUpdateCoordinator[SynoSystemInfo]):
             update_interval=timedelta(seconds=interval),
         )
         self.client = client
+        # When the NAS was started, None if it does not report its uptime.
+        self.last_boot: datetime | None = None
 
     async def _async_update_data(self) -> SynoSystemInfo:
         """Fetch the system information."""
         try:
-            return await self.client.async_get_system_info()
+            info = await self.client.async_get_system_info()
         except SynoInvalidAuth as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except SynoApiError as err:
             raise UpdateFailed(str(err)) from err
+        if info.uptime is None:
+            self.last_boot = None
+        else:
+            boot = dt_util.utcnow().replace(microsecond=0) - timedelta(
+                seconds=info.uptime
+            )
+            if (
+                self.last_boot is None
+                or abs(boot - self.last_boot) > LAST_BOOT_TOLERANCE
+            ):
+                self.last_boot = boot
+        return info
 
 
 def vm_device_identifier(serial: str, guest_id: str) -> tuple[str, str]:
@@ -327,6 +352,48 @@ class SynoDownloadCoordinator(SynoGroupCoordinator[SynoDownloadData]):
             # No new login: the permission has to be granted in DSM.
             raise UpdateFailed(
                 f"The account lacks the permission for Download Station: {err.detail}"
+            ) from err
+        except SynoInvalidAuth as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except SynoApiError as err:
+            raise UpdateFailed(str(err)) from err
+
+
+class SynoPollCoordinator[T](SynoGroupCoordinator[T]):
+    """Polls an API group that consists of a single request.
+
+    Used for the groups ``utilization``, ``storage`` and ``dsm_update``.
+    """
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: SynoExtendedConfigEntry,
+        serial: str,
+        interval: int,
+        group: str,
+        request: Callable[[], Awaitable[T]],
+    ) -> None:
+        """Initialize the coordinator; ``group`` is the key of the API group."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} {entry.title} {group}",
+            update_interval=timedelta(seconds=interval),
+        )
+        self.serial = serial
+        self.group = group
+        self._request = request
+
+    async def _async_update_data(self) -> T:
+        """Send the request of the group."""
+        try:
+            return await self._request()
+        except SynoPermissionDenied as err:
+            # No new login: the permission has to be granted in DSM.
+            raise UpdateFailed(
+                f"The account lacks the permission for {self.group}: {err.detail}"
             ) from err
         except SynoInvalidAuth as err:
             raise ConfigEntryAuthFailed(str(err)) from err

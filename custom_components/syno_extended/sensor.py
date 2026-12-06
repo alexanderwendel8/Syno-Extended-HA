@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -31,16 +32,21 @@ from .api import (
     VMM_STORAGE_STATES,
     SynoContainer,
     SynoContainerResource,
+    SynoDisk,
     SynoProject,
+    SynoStorage,
     SynoSystemInfo,
+    SynoUtilization,
     SynoVmGuest,
     SynoVmHost,
     SynoVmStorage,
+    SynoVolume,
 )
-from .coordinator import SynoDownloadData
+from .coordinator import SynoDownloadData, SynoPollCoordinator
 from .entity import (
     SynoContainerEntity,
     SynoDownloadEntity,
+    SynoPollEntity,
     SynoProjectEntity,
     SynoSystemEntity,
     SynoVmEntity,
@@ -81,6 +87,140 @@ SYSTEM_SENSORS: tuple[SynoSystemSensorDescription, ...] = (
         translation_key="dsm_version",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda info: info.version_string,
+    ),
+)
+
+
+# Calculated from the uptime; the value is kept by the coordinator.
+LAST_BOOT = SensorEntityDescription(
+    key="last_boot",
+    translation_key="last_boot",
+    device_class=SensorDeviceClass.TIMESTAMP,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class SynoUtilizationSensorDescription(SensorEntityDescription):
+    """Describes a sensor of the load of the NAS."""
+
+    value_fn: Callable[[SynoUtilization], int | None]
+
+
+def _network_sensor(
+    key: str, value_fn: Callable[[SynoUtilization], int | None]
+) -> SynoUtilizationSensorDescription:
+    return SynoUtilizationSensorDescription(
+        key=key,
+        translation_key=f"utilization_{key}",
+        device_class=SensorDeviceClass.DATA_RATE,
+        native_unit_of_measurement=UnitOfDataRate.BYTES_PER_SECOND,
+        suggested_unit_of_measurement=UnitOfDataRate.MEGABYTES_PER_SECOND,
+        suggested_display_precision=2,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=value_fn,
+    )
+
+
+UTILIZATION_SENSORS: tuple[SynoUtilizationSensorDescription, ...] = (
+    SynoUtilizationSensorDescription(
+        key="cpu_load",
+        translation_key="utilization_cpu_load",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda data: data.cpu_load,
+    ),
+    SynoUtilizationSensorDescription(
+        key="memory_usage",
+        translation_key="utilization_memory_usage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda data: data.memory_usage,
+    ),
+    _network_sensor("network_download", lambda data: data.network_rx),
+    _network_sensor("network_upload", lambda data: data.network_tx),
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class SynoVolumeSensorDescription(SensorEntityDescription):
+    """Describes a sensor of a volume."""
+
+    value_fn: Callable[[SynoVolume], float | str | None]
+
+
+@dataclass(frozen=True, kw_only=True)
+class SynoDiskSensorDescription(SensorEntityDescription):
+    """Describes a sensor of a drive."""
+
+    value_fn: Callable[[SynoDisk], int | str | None]
+
+
+def _volume_size_sensor(
+    key: str, value_fn: Callable[[SynoVolume], int | None], **kwargs: object
+) -> SynoVolumeSensorDescription:
+    return SynoVolumeSensorDescription(
+        key=key,
+        translation_key=f"volume_{key}",
+        device_class=SensorDeviceClass.DATA_SIZE,
+        native_unit_of_measurement=UnitOfInformation.BYTES,
+        suggested_unit_of_measurement=UnitOfInformation.GIBIBYTES,
+        suggested_display_precision=1,
+        value_fn=value_fn,
+        **kwargs,
+    )
+
+
+# The states of volumes and drives are not documented: shown as DSM reports
+# them (e.g. "normal"), not as a fixed list.
+VOLUME_SENSORS: tuple[SynoVolumeSensorDescription, ...] = (
+    SynoVolumeSensorDescription(
+        key="status",
+        translation_key="volume_status",
+        value_fn=lambda volume: _text((volume.status or "",)),
+    ),
+    _volume_size_sensor(
+        "used",
+        lambda volume: volume.used_bytes,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    _volume_size_sensor(
+        "size",
+        lambda volume: volume.size_bytes,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    SynoVolumeSensorDescription(
+        key="usage",
+        translation_key="volume_usage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda volume: (
+            None
+            if volume.used_bytes is None or not volume.size_bytes
+            else round(volume.used_bytes / volume.size_bytes * 100, 1)
+        ),
+    ),
+)
+
+DISK_SENSORS: tuple[SynoDiskSensorDescription, ...] = (
+    SynoDiskSensorDescription(
+        key="status",
+        translation_key="disk_status",
+        value_fn=lambda disk: _text((disk.status or "",)),
+    ),
+    SynoDiskSensorDescription(
+        key="smart_status",
+        translation_key="disk_smart_status",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda disk: _text((disk.smart_status or "",)),
+    ),
+    SynoDiskSensorDescription(
+        key="temperature",
+        translation_key="disk_temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda disk: disk.temperature,
     ),
 )
 
@@ -465,6 +605,41 @@ async def async_setup_entry(
     async_add_entities(
         SynoSystemSensor(coordinator, description) for description in SYSTEM_SENSORS
     )
+    async_add_entities([SynoLastBootSensor(coordinator, LAST_BOOT)])
+
+    if (utilization := entry.runtime_data.utilization_coordinator) is not None:
+        async_add_entities(
+            SynoUtilizationSensor(utilization, description)
+            for description in UTILIZATION_SENSORS
+        )
+
+    if (storage := entry.runtime_data.storage_coordinator) is not None:
+        entry.async_on_unload(
+            async_add_object_entities(
+                storage,
+                async_add_entities,
+                lambda data: data.volumes,
+                lambda volume_id: (
+                    SynoStorageSensor(
+                        storage, "volumes", storage.data.volumes[volume_id], description
+                    )
+                    for description in VOLUME_SENSORS
+                ),
+            )
+        )
+        entry.async_on_unload(
+            async_add_object_entities(
+                storage,
+                async_add_entities,
+                lambda data: data.disks,
+                lambda disk_id: (
+                    SynoStorageSensor(
+                        storage, "disks", storage.data.disks[disk_id], description
+                    )
+                    for description in DISK_SENSORS
+                ),
+            )
+        )
 
     if (download := entry.runtime_data.download_coordinator) is not None:
         async_add_entities(
@@ -548,6 +723,55 @@ class SynoSystemSensor(SynoSystemEntity, SensorEntity):
     def native_value(self) -> int | str | None:
         """Return the value from the latest system information."""
         return self.entity_description.value_fn(self.coordinator.data)
+
+
+class SynoLastBootSensor(SynoSystemEntity, SensorEntity):
+    """When the NAS was started."""
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the start calculated from the uptime."""
+        return self.coordinator.last_boot
+
+
+class SynoUtilizationSensor(SynoPollEntity[SynoUtilization], SensorEntity):
+    """A sensor of the load of the NAS."""
+
+    entity_description: SynoUtilizationSensorDescription
+
+    @property
+    def native_value(self) -> int | None:
+        """Return the value from the latest update."""
+        if (data := self.coordinator.data) is None:
+            return None
+        return self.entity_description.value_fn(data)
+
+
+class SynoStorageSensor(SynoPollEntity[SynoStorage], SensorEntity):
+    """A sensor of a volume or drive."""
+
+    entity_description: SynoVolumeSensorDescription | SynoDiskSensorDescription
+
+    def __init__(
+        self,
+        coordinator: SynoPollCoordinator[SynoStorage],
+        kind: str,
+        item: SynoVolume | SynoDisk,
+        description: SynoVolumeSensorDescription | SynoDiskSensorDescription,
+    ) -> None:
+        """Initialize the sensor; ``kind`` is ``volumes`` or ``disks``."""
+        super().__init__(coordinator, description, f"{kind}_{item.id}", item.name)
+        self._kind = kind
+        self._item_id = item.id
+
+    @property
+    def native_value(self) -> float | str | None:
+        """Return the value from the latest update."""
+        if (data := self.coordinator.data) is None or (
+            item := getattr(data, self._kind).get(self._item_id)
+        ) is None:
+            return None
+        return self.entity_description.value_fn(item)
 
 
 class SynoVmSensor(SynoVmEntity, SensorEntity):

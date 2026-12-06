@@ -7,6 +7,29 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+### New
+
+- API group **Utilization** (selectable, **not yet checked on a NAS**): sensors CPU load,
+  memory usage, network download and network upload on the NAS device
+  (`SYNO.Core.System.Utilization`).
+- API group **Storage** (selectable, **not yet checked on a NAS**): status, used, size
+  and usage per volume, status, SMART status and temperature per drive
+  (`SYNO.Storage.CGI.Storage`, fetched every five minutes at most). The diagnostics only
+  contain states.
+- API group **DSM update** (selectable, **not yet checked on a NAS**): an update entity
+  shows whether DSM found a new version (`SYNO.Core.Upgrade.Server`, searched once an
+  hour at most). Installing still happens in DSM.
+- Sensor **Last boot** (diagnostic) on the NAS device, calculated from the uptime
+  `SYNO.DSM.Info` already delivers.
+
+There is no official documentation from Synology for the three new APIs; the DSM account
+presumably has to be an administrator. A refused group blocks neither the setup nor the
+other groups.
+
+### Documentation
+
+- README: the tested version is now 0.2.0.
+
 ## 0.2.0
 
 New API group Container Manager: containers and Compose projects as devices with status,

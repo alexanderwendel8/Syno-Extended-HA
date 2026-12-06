@@ -20,6 +20,7 @@ from .api import (
     SynoContainerError,
     SynoDownloadTaskError,
     SynoProject,
+    SynoStorage,
     SynoSystemInfo,
     SynoVmGuest,
     SynoVmHost,
@@ -32,6 +33,7 @@ from .coordinator import (
     SynoContainerCoordinator,
     SynoContainerData,
     SynoDownloadCoordinator,
+    SynoPollCoordinator,
     SynoSystemCoordinator,
     SynoVmmCoordinator,
     SynoVmmData,
@@ -202,16 +204,18 @@ class SynoVmmObjectEntity[T: (SynoVmHost, SynoVmStorage)](
 
 
 @callback
-def async_add_object_entities[T: (SynoVmmData, SynoContainerData)](
-    coordinator: SynoVmmCoordinator | SynoContainerCoordinator,
+def async_add_object_entities[T: (SynoVmmData, SynoContainerData, SynoStorage)](
+    coordinator: (
+        SynoVmmCoordinator | SynoContainerCoordinator | SynoPollCoordinator[SynoStorage]
+    ),
     async_add_entities: AddConfigEntryEntitiesCallback,
     get_ids: Callable[[T], Iterable[str]],
     create: Callable[[str], Iterable[Entity]],
 ) -> Callable[[], None]:
     """Add entities for objects of an API group as they appear.
 
-    ``create`` returns the entities of one object (machine, host, storage or
-    container).
+    ``create`` returns the entities of one object (machine, host, storage,
+    container, volume or drive).
     Entities of objects that are no longer reported are removed, so the object
     gets new entities if it shows up again. Returns the function that stops
     the tracking; pass it to ``entry.async_on_unload``.
@@ -242,6 +246,37 @@ def async_add_object_entities[T: (SynoVmmData, SynoContainerData)](
 
 # Name used by the platforms of Virtual Machine Manager.
 async_add_vmm_entities = async_add_object_entities
+
+
+class SynoPollEntity[T](CoordinatorEntity[SynoPollCoordinator[T]]):
+    """Entity of a group with a single request; belongs to the NAS device.
+
+    For an object of the group (a volume or drive) ``object_key`` tells kind
+    and ID and ``name`` is part of the entity name (placeholder ``name``).
+    """
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: SynoPollCoordinator[T],
+        description: EntityDescription,
+        object_key: str | None = None,
+        name: str | None = None,
+    ) -> None:
+        """Initialize the entity."""
+        super().__init__(coordinator)
+        self.entity_description = description
+        parts = (coordinator.serial, coordinator.group, object_key, description.key)
+        self._attr_unique_id = "_".join(part for part in parts if part)
+        if name is not None:
+            self._attr_translation_placeholders = {"name": name}
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, coordinator.serial)})
+
+    @property
+    def available(self) -> bool:
+        """Return whether the last update worked."""
+        return super().available and self.coordinator.data is not None
 
 
 class SynoDownloadEntity(CoordinatorEntity[SynoDownloadCoordinator]):

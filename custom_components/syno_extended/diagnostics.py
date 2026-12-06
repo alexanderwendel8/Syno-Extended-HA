@@ -99,11 +99,52 @@ async def async_get_config_entry_diagnostics(
                 ),
             }
         ),
+        "utilization_coordinator": (
+            None
+            if (utilization := entry.runtime_data.utilization_coordinator) is None
+            else {
+                "last_update_success": utilization.last_update_success,
+                "cpu_load": utilization.data.cpu_load if utilization.data else None,
+                "memory_usage": (
+                    utilization.data.memory_usage if utilization.data else None
+                ),
+            }
+        ),
+        # Only states: no names of volumes and drives.
+        "storage_coordinator": (
+            None
+            if (storage := entry.runtime_data.storage_coordinator) is None
+            else {
+                "last_update_success": storage.last_update_success,
+                **(
+                    {}
+                    if storage.data is None
+                    else {
+                        "volume_states": sorted(
+                            str(volume.status)
+                            for volume in storage.data.volumes.values()
+                        ),
+                        "disk_states": sorted(
+                            str(disk.status) for disk in storage.data.disks.values()
+                        ),
+                    }
+                ),
+            }
+        ),
+        "update_coordinator": (
+            None
+            if (update := entry.runtime_data.update_coordinator) is None
+            else {
+                "last_update_success": update.last_update_success,
+                "available": update.data.available if update.data else None,
+            }
+        ),
         "system_coordinator": {
             "last_update_success": coordinator.last_update_success,
             "model": info.model,
             "version_string": info.version_string,
             "temperature": info.temperature,
             "ram_mb": info.ram_mb,
+            "uptime": info.uptime,
         },
     }

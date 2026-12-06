@@ -24,12 +24,16 @@ from custom_components.syno_extended.const import API_GROUPS
 from custom_components.syno_extended.select import VM_AUTOSTART
 from custom_components.syno_extended.sensor import (
     CONTAINER_SENSORS,
+    DISK_SENSORS,
     DOWNLOAD_SENSORS,
+    LAST_BOOT,
     PROJECT_SENSORS,
     SYSTEM_SENSORS,
+    UTILIZATION_SENSORS,
     VM_SENSORS,
     VMM_HOST_SENSORS,
     VMM_STORAGE_SENSORS,
+    VOLUME_SENSORS,
 )
 from custom_components.syno_extended.services import (
     ADD_DOWNLOAD_SCHEMA,
@@ -42,6 +46,7 @@ from custom_components.syno_extended.switch import (
     PROJECT_RUNNING,
     VM_POWER,
 )
+from custom_components.syno_extended.update import DSM_UPDATE
 
 ALL_SENSORS = (
     *SYSTEM_SENSORS,
@@ -51,6 +56,10 @@ ALL_SENSORS = (
     *DOWNLOAD_SENSORS,
     *CONTAINER_SENSORS,
     *PROJECT_SENSORS,
+    LAST_BOOT,
+    *UTILIZATION_SENSORS,
+    *VOLUME_SENSORS,
+    *DISK_SENSORS,
 )
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "syno_extended"
@@ -207,6 +216,20 @@ def test_container_manager_translations() -> None:
         }
         for message in messages.values():
             assert "{name}" in message
+
+
+def test_dsm_group_translations() -> None:
+    """Volumes and drives are named in the entity name; the update has a name."""
+    for language in LANGUAGES:
+        strings = json.loads((COMPONENT / language).read_text(encoding="utf-8"))
+        entity = strings["entity"]
+        for description in VOLUME_SENSORS:
+            name = entity["sensor"][description.translation_key]["name"]
+            assert name.startswith("Volume {name} ")
+        for description in DISK_SENSORS:
+            name = entity["sensor"][description.translation_key]["name"]
+            assert name.startswith("{name} ")
+        assert entity["update"][DSM_UPDATE.translation_key]["name"]
 
 
 def test_api_groups_are_translated() -> None:

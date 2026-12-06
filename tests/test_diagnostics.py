@@ -32,6 +32,7 @@ async def test_diagnostics_redacts_secrets(
         "version_string": "DSM 7.2.2-72806 Update 4",
         "temperature": 41,
         "ram_mb": 8192,
+        "uptime": 86400,
     }
     text = str(diagnostics)
     for secret in (

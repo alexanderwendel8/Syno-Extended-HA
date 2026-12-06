@@ -1,0 +1,211 @@
+"""Tests for the API groups of DSM itself: utilization, storage, DSM update."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import timedelta
+from unittest.mock import AsyncMock
+
+from homeassistant.config_entries import SOURCE_REAUTH
+from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
+
+from custom_components.syno_extended.api import (
+    SynoApiError,
+    SynoDsmUpdate,
+    SynoInvalidAuth,
+    SynoPermissionDenied,
+    SynoStorage,
+    SynoUtilization,
+)
+from custom_components.syno_extended.const import DOMAIN
+from custom_components.syno_extended.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
+
+from .conftest import DISK, SERIAL, STORAGE, SYSTEM_INFO, VOLUME
+
+CPU = "sensor.ds920_cpu_load"
+UPDATE = "update.ds920_dsm_update"
+VOLUME_STATUS = "sensor.ds920_volume_1_status"
+DISK_TEMPERATURE = "sensor.ds920_drive_1_temperature"
+
+
+async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def _poll(hass: HomeAssistant, seconds: int = 61) -> None:
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_groups_turned_off(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
+) -> None:
+    """Without the groups nothing is requested and no entity is created."""
+    await _setup(hass, config_entry)
+    for key in ("utilization", "storage", "dsm_update"):
+        mock_api[key].assert_not_awaited()
+    for entity_id in (CPU, UPDATE, VOLUME_STATUS):
+        assert hass.states.get(entity_id) is None
+    diagnostics = await async_get_config_entry_diagnostics(hass, config_entry)
+    for key in ("utilization_coordinator", "storage_coordinator", "update_coordinator"):
+        assert diagnostics[key] is None
+
+
+async def test_utilization(
+    hass: HomeAssistant, dsm_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
+) -> None:
+    """The load of the NAS is shown as sensors of the NAS device."""
+    await _setup(hass, dsm_entry)
+    assert hass.states.get(CPU).state == "12"
+    assert hass.states.get("sensor.ds920_memory_usage").state == "41"
+    assert hass.states.get("sensor.ds920_network_download").state == "3.0"
+    assert hass.states.get("sensor.ds920_network_upload").state == "0.4"
+    registry = er.async_get(hass)
+    assert registry.async_get(CPU).unique_id == f"{SERIAL}_utilization_cpu_load"
+
+    mock_api["utilization"].return_value = SynoUtilization()
+    await _poll(hass)
+    assert hass.states.get(CPU).state == STATE_UNKNOWN
+
+    # A missing permission does not ask for a new login.
+    mock_api["utilization"].side_effect = SynoPermissionDenied("denied")
+    await _poll(hass)
+    assert hass.states.get(CPU).state == STATE_UNAVAILABLE
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    mock_api["utilization"].side_effect = SynoApiError("broken")
+    await _poll(hass)
+    assert hass.states.get(CPU).state == STATE_UNAVAILABLE
+
+    mock_api["utilization"].side_effect = SynoInvalidAuth("expired")
+    await _poll(hass)
+    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
+
+
+async def test_utilization_fails_at_setup(
+    hass: HomeAssistant, dsm_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
+) -> None:
+    """A group the NAS refuses does not block the setup."""
+    mock_api["utilization"].side_effect = SynoPermissionDenied("denied")
+    await _setup(hass, dsm_entry)
+    assert hass.states.get(CPU).state == STATE_UNAVAILABLE
+    assert hass.states.get("sensor.ds920_temperature").state == "41"
+    assert hass.states.get(VOLUME_STATUS).state == "normal"
+
+
+async def test_storage(
+    hass: HomeAssistant, dsm_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
+) -> None:
+    """Volumes and drives are sensors of the NAS device named after them."""
+    await _setup(hass, dsm_entry)
+    assert hass.states.get(VOLUME_STATUS).state == "normal"
+    assert hass.states.get("sensor.ds920_volume_1_used").state == "1024.0"
+    assert hass.states.get("sensor.ds920_volume_1_size").state == "4096.0"
+    assert hass.states.get("sensor.ds920_volume_1_usage").state == "25.0"
+    assert hass.states.get("sensor.ds920_drive_1_status").state == "normal"
+    assert hass.states.get("sensor.ds920_drive_1_smart_status").state == "normal"
+    assert hass.states.get(DISK_TEMPERATURE).state == "35"
+    registry = er.async_get(hass)
+    assert (
+        registry.async_get(VOLUME_STATUS).unique_id
+        == f"{SERIAL}_storage_volumes_volume_1_status"
+    )
+    assert (
+        registry.async_get(DISK_TEMPERATURE).unique_id
+        == f"{SERIAL}_storage_disks_sda_temperature"
+    )
+
+    # Polled every five minutes at most.
+    await _poll(hass)
+    assert mock_api["storage"].await_count == 1
+
+    # Values the NAS does not report are unknown; a removed drive loses its
+    # entities.
+    mock_api["storage"].return_value = SynoStorage(
+        volumes={VOLUME.id: replace(VOLUME, status=None, size_bytes=0)}, disks={}
+    )
+    await _poll(hass, 301)
+    assert hass.states.get(VOLUME_STATUS).state == STATE_UNKNOWN
+    assert hass.states.get("sensor.ds920_volume_1_usage").state == STATE_UNKNOWN
+    assert hass.states.get(DISK_TEMPERATURE) is None
+    assert registry.async_get(DISK_TEMPERATURE) is None
+
+    # Names of volumes and drives are not part of the diagnostics.
+    mock_api["storage"].return_value = STORAGE
+    await _poll(hass, 602)
+    diagnostics = await async_get_config_entry_diagnostics(hass, dsm_entry)
+    assert diagnostics["storage_coordinator"] == {
+        "last_update_success": True,
+        "volume_states": ["normal"],
+        "disk_states": ["normal"],
+    }
+    assert diagnostics["utilization_coordinator"] == {
+        "last_update_success": True,
+        "cpu_load": 12,
+        "memory_usage": 41,
+    }
+    assert diagnostics["update_coordinator"] == {
+        "last_update_success": True,
+        "available": True,
+    }
+    assert DISK.name not in str(diagnostics)
+
+
+async def test_storage_fails_at_setup(
+    hass: HomeAssistant, dsm_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
+) -> None:
+    """Without data there are no entities yet; they follow with the data."""
+    mock_api["storage"].side_effect = SynoApiError("broken")
+    mock_api["dsm_update"].side_effect = SynoApiError("broken")
+    await _setup(hass, dsm_entry)
+    assert hass.states.get(VOLUME_STATUS) is None
+    assert hass.states.get(UPDATE).state == STATE_UNAVAILABLE
+    diagnostics = await async_get_config_entry_diagnostics(hass, dsm_entry)
+    assert diagnostics["storage_coordinator"] == {"last_update_success": False}
+    assert diagnostics["update_coordinator"] == {
+        "last_update_success": False,
+        "available": None,
+    }
+
+    mock_api["storage"].side_effect = None
+    await _poll(hass, 301)
+    assert hass.states.get(VOLUME_STATUS).state == "normal"
+
+
+async def test_dsm_update(
+    hass: HomeAssistant, dsm_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
+) -> None:
+    """The update entity compares the installed version with the one found."""
+    await _setup(hass, dsm_entry)
+    state = hass.states.get(UPDATE)
+    assert state.state == STATE_ON
+    assert state.attributes["installed_version"] == SYSTEM_INFO.version_string
+    assert state.attributes["latest_version"] == "DSM 7.3-81180"
+    # Installed in DSM, not from Home Assistant.
+    assert state.attributes["supported_features"] == 0
+    assert er.async_get(hass).async_get(UPDATE).unique_id == f"{SERIAL}_dsm_update_dsm"
+
+    # Searched for once an hour at most.
+    await _poll(hass)
+    assert mock_api["dsm_update"].await_count == 1
+
+    # After the update DSM finds nothing and reports the new version.
+    mock_api["dsm_update"].return_value = SynoDsmUpdate(available=False)
+    mock_api["system_info"].return_value = replace(
+        SYSTEM_INFO, version_string="DSM 7.3-81180"
+    )
+    await _poll(hass, 3601)
+    state = hass.states.get(UPDATE)
+    assert state.state == STATE_OFF
+    assert state.attributes["installed_version"] == "DSM 7.3-81180"
+    assert state.attributes["latest_version"] == "DSM 7.3-81180"

@@ -28,7 +28,7 @@ Getestet an einem Gerät:
 | Umgebung | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.1.0 (Abfragen); Schalter, Knöpfe und Aktion mit der im Code gleichen Vorabversion 0.0.1b9; Container Manager mit den Vorabversionen 0.2.0b1 (Container) und 0.2.0b2 (Projekte) |
+| Syno Extended | 0.2.0 (Abfragen); Schalter, Knöpfe und Aktion mit den Vorabversionen 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (Container) und 0.2.0b2 (Projekte) |
 | Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 mit zwei Aufgaben, Container Manager mit einem Projekt und einem Container |
 
 Geprüft sind Einrichtung, Systemsensoren, die Entitäten für Virtual Machine Manager,
@@ -81,7 +81,7 @@ Passwort und Code.
 
 Nach erfolgreicher Anmeldung folgt der Schritt **API-Gruppen**: Dort wählt man, welche
 Gruppen der DSM Web API Home Assistant nutzen soll. Angeboten werden nur Gruppen, deren
-Paket auf dem NAS installiert ist; gibt es keine, entfällt der Schritt. Derselbe Dialog
+API das NAS meldet (bei Paketen: deren Paket installiert ist); gibt es keine, entfällt der Schritt. Derselbe Dialog
 erscheint bei *Neu konfigurieren*, vorbelegt mit der bisherigen Auswahl.
 
 | API-Gruppe | Paket | Stand |
@@ -89,6 +89,9 @@ erscheint bei *Neu konfigurieren*, vorbelegt mit der bisherigen Auswahl.
 | Container Manager | Container Manager (früher Docker) | Entitäten siehe [Container Manager](#container-manager) |
 | Download Station | Download Station | Entitäten siehe [Download Station](#download-station) |
 | Virtual Machine Manager | Virtual Machine Manager | Entitäten siehe [Virtual Machine Manager](#virtual-machine-manager) |
+| Auslastung (CPU, Arbeitsspeicher, Netzwerk) | keins, DSM selbst | Entitäten siehe [Auslastung](#auslastung); **noch an keinem NAS geprüft** |
+| Speicher (Volumes und Laufwerke) | keins, DSM selbst | Entitäten siehe [Speicher](#speicher); **noch an keinem NAS geprüft** |
+| DSM-Aktualisierung | keins, DSM selbst | Entität siehe [DSM-Aktualisierung](#dsm-aktualisierung); **noch an keinem NAS geprüft** |
 
 Die allgemeinen Systeminformationen (Modell, Seriennummer, DSM-Version, Temperatur)
 werden immer gelesen und sind keine Gruppe.
@@ -105,6 +108,53 @@ Home Assistant nach dem neuen.
 | Temperatur | Sensor | Systemtemperatur in °C |
 | Installierter Arbeitsspeicher | Sensor (Diagnose) | in MiB |
 | DSM-Version | Sensor (Diagnose) | z. B. `DSM 7.2.2-72806 Update 4` |
+| Letzter Start | Sensor (Diagnose) | Zeitpunkt, berechnet aus der Laufzeit des NAS; ändert sich erst bei mehr als zwei Minuten Abweichung |
+
+### Auslastung
+
+Mit der API-Gruppe **Auslastung** zeigt das NAS-Gerät, was auch der Ressourcen-Monitor
+von DSM zeigt. **Noch an keinem NAS geprüft.** Für `SYNO.Core.System.Utilization` gibt es
+keine offizielle API-Dokumentation von Synology; das DSM-Konto muss voraussichtlich
+Administrator sein. Fehlt die Berechtigung, sind die Entitäten nicht verfügbar, alles
+andere läuft weiter.
+
+| Entität | Typ | Hinweis |
+|---|---|---|
+| CPU-Auslastung | Sensor | in %, Summe aus Benutzer-, System- und sonstiger Last |
+| Arbeitsspeicherauslastung | Sensor | in % |
+| Netzwerk-Download | Sensor | alle Netzwerkschnittstellen zusammen; Anzeige in MB/s |
+| Netzwerk-Upload | Sensor | alle Netzwerkschnittstellen zusammen; Anzeige in MB/s |
+
+### Speicher
+
+Mit der API-Gruppe **Speicher** bekommt das NAS-Gerät Sensoren je Volume und je Laufwerk.
+**Noch an keinem NAS geprüft.** Für `SYNO.Storage.CGI.Storage` gibt es keine offizielle
+API-Dokumentation von Synology; das DSM-Konto muss voraussichtlich Administrator sein.
+Abgerufen wird höchstens alle fünf Minuten. Die Zustände erscheinen so, wie DSM sie
+meldet (z. B. `normal`), weil es keine dokumentierte Liste gibt. Seriennummern der
+Laufwerke werden nicht ausgelesen; die Diagnosedaten enthalten nur Zustände.
+
+| Entität | Typ | Hinweis |
+|---|---|---|
+| Volume *Nummer* Status | Sensor | z. B. `normal` |
+| Volume *Nummer* belegt | Sensor | Anzeige in GiB |
+| Volume *Nummer* Größe | Sensor (Diagnose) | Anzeige in GiB |
+| Volume *Nummer* Belegung | Sensor | in %, berechnet aus belegt und Größe |
+| *Laufwerk* Status | Sensor | z. B. `normal`; *Laufwerk* ist der Name aus DSM, z. B. `Drive 1` |
+| *Laufwerk* SMART-Status | Sensor (Diagnose) | z. B. `normal` |
+| *Laufwerk* Temperatur | Sensor | in °C |
+
+### DSM-Aktualisierung
+
+Mit der API-Gruppe **DSM-Aktualisierung** zeigt eine Update-Entität, ob DSM eine neue
+Version für sich gefunden hat. **Noch an keinem NAS geprüft.** Für
+`SYNO.Core.Upgrade.Server` gibt es keine offizielle API-Dokumentation von Synology; das
+DSM-Konto muss voraussichtlich Administrator sein. Gesucht wird höchstens einmal je
+Stunde. Installiert wird die Aktualisierung in DSM, nicht aus Home Assistant.
+
+| Entität | Typ | Hinweis |
+|---|---|---|
+| DSM-Aktualisierung | Update | installierte und gefundene DSM-Version |
 
 ### Virtual Machine Manager
 
@@ -291,7 +341,7 @@ Daten daher regelmäßig ab. Unter *⋮ → Optionen* einstellbar:
 
 | Option | Standard | Hinweis |
 |---|---|---|
-| Abrufintervall | 60 s | min. 30 s; gilt auch für Virtual Machine Manager (drei Anfragen je Abruf) und Container Manager (zwei bis drei Anfragen je Abruf) |
+| Abrufintervall | 60 s | min. 30 s; gilt auch für Virtual Machine Manager (drei Anfragen je Abruf) und Container Manager (zwei bis drei Anfragen je Abruf) und Auslastung (eine Anfrage). Speicher wird höchstens alle fünf Minuten abgerufen, die DSM-Aktualisierung höchstens einmal je Stunde |
 
 Der Verbindungsaufbau folgt dem „DSM Login Web API Guide“ von Synology: Die
 Integration fragt zuerst ab, wo die benötigten APIs liegen und welche Versionen

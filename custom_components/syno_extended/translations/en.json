@@ -249,6 +249,42 @@
       },
       "project_containers": {
         "name": "Project containers"
+      },
+      "last_boot": {
+        "name": "Last boot"
+      },
+      "utilization_cpu_load": {
+        "name": "CPU load"
+      },
+      "utilization_memory_usage": {
+        "name": "Memory usage"
+      },
+      "utilization_network_download": {
+        "name": "Network download"
+      },
+      "utilization_network_upload": {
+        "name": "Network upload"
+      },
+      "volume_status": {
+        "name": "Volume {name} status"
+      },
+      "volume_used": {
+        "name": "Volume {name} used"
+      },
+      "volume_size": {
+        "name": "Volume {name} size"
+      },
+      "volume_usage": {
+        "name": "Volume {name} usage"
+      },
+      "disk_status": {
+        "name": "{name} status"
+      },
+      "disk_smart_status": {
+        "name": "{name} SMART status"
+      },
+      "disk_temperature": {
+        "name": "{name} temperature"
       }
     },
     "switch": {
@@ -288,6 +324,11 @@
           "on": "On"
         }
       }
+    },
+    "update": {
+      "dsm_update": {
+        "name": "DSM update"
+      }
     }
   },
   "selector": {
@@ -295,7 +336,10 @@
       "options": {
         "download_station": "Download Station",
         "virtual_machine_manager": "Virtual Machine Manager",
-        "container_manager": "Container Manager"
+        "container_manager": "Container Manager",
+        "utilization": "Utilization (CPU, memory, network)",
+        "storage": "Storage (volumes and drives)",
+        "dsm_update": "DSM update"
       }
     }
   },

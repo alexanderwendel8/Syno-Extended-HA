@@ -15,7 +15,10 @@ from homeassistant.helpers.typing import ConfigType
 from .api import (
     SynoApiClient,
     SynoApiError,
+    SynoDsmUpdate,
     SynoInvalidAuth,
+    SynoStorage,
+    SynoUtilization,
     async_create_api_client,
 )
 from .const import (
@@ -25,11 +28,17 @@ from .const import (
     DOMAIN,
     GROUP_CONTAINER_MANAGER,
     GROUP_DOWNLOAD_STATION,
+    GROUP_DSM_UPDATE,
+    GROUP_STORAGE,
+    GROUP_UTILIZATION,
     GROUP_VIRTUAL_MACHINE_MANAGER,
 )
 from .coordinator import (
+    DSM_UPDATE_MIN_INTERVAL,
+    STORAGE_MIN_INTERVAL,
     SynoContainerCoordinator,
     SynoDownloadCoordinator,
+    SynoPollCoordinator,
     SynoSystemCoordinator,
     SynoVmmCoordinator,
 )
@@ -43,6 +52,7 @@ PLATFORMS: list[Platform] = [
     Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
+    Platform.UPDATE,
 ]
 
 
@@ -61,6 +71,12 @@ class SynoRuntimeData:
     download_coordinator: SynoDownloadCoordinator | None = None
     # None if the group "container_manager" is turned off.
     container_coordinator: SynoContainerCoordinator | None = None
+    # None if the group "utilization" is turned off.
+    utilization_coordinator: SynoPollCoordinator[SynoUtilization] | None = None
+    # None if the group "storage" is turned off.
+    storage_coordinator: SynoPollCoordinator[SynoStorage] | None = None
+    # None if the group "dsm_update" is turned off.
+    update_coordinator: SynoPollCoordinator[SynoDsmUpdate] | None = None
 
 
 type SynoExtendedConfigEntry = ConfigEntry[SynoRuntimeData]
@@ -129,6 +145,40 @@ async def async_setup_entry(
         )
         # Not required for the setup either.
         await container_coordinator.async_refresh()
+    # The groups of DSM itself; not required for the setup either.
+    utilization_coordinator: SynoPollCoordinator[SynoUtilization] | None = None
+    if GROUP_UTILIZATION in api_groups:
+        utilization_coordinator = SynoPollCoordinator(
+            hass,
+            entry,
+            info.serial,
+            interval,
+            GROUP_UTILIZATION,
+            client.async_get_utilization,
+        )
+        await utilization_coordinator.async_refresh()
+    storage_coordinator: SynoPollCoordinator[SynoStorage] | None = None
+    if GROUP_STORAGE in api_groups:
+        storage_coordinator = SynoPollCoordinator(
+            hass,
+            entry,
+            info.serial,
+            max(interval, STORAGE_MIN_INTERVAL),
+            GROUP_STORAGE,
+            client.async_get_storage,
+        )
+        await storage_coordinator.async_refresh()
+    update_coordinator: SynoPollCoordinator[SynoDsmUpdate] | None = None
+    if GROUP_DSM_UPDATE in api_groups:
+        update_coordinator = SynoPollCoordinator(
+            hass,
+            entry,
+            info.serial,
+            max(interval, DSM_UPDATE_MIN_INTERVAL),
+            GROUP_DSM_UPDATE,
+            client.async_get_dsm_update,
+        )
+        await update_coordinator.async_refresh()
 
     entry.runtime_data = SynoRuntimeData(
         client=client,
@@ -137,6 +187,9 @@ async def async_setup_entry(
         vmm_coordinator=vmm_coordinator,
         download_coordinator=download_coordinator,
         container_coordinator=container_coordinator,
+        utilization_coordinator=utilization_coordinator,
+        storage_coordinator=storage_coordinator,
+        update_coordinator=update_coordinator,
     )
 
     # No update listener: the options flow (OptionsFlowWithReload) and the
