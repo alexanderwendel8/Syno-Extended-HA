@@ -567,6 +567,10 @@ class SynoStorage:
 
     volumes: dict[str, SynoVolume]
     disks: dict[str, SynoDisk]
+    # For the diagnostics: names of the fields the NAS reports per volume and
+    # drive with the type of their values, never a value. The API is not
+    # documented, so this tells what a NAS really delivers.
+    field_types: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1219,6 +1223,15 @@ class SynoApiClient:
         return SynoStorage(
             volumes=parse(lists[0], SynoVolume.from_api),
             disks=parse(lists[1], SynoDisk.from_api),
+            field_types={
+                kind: {
+                    str(key): type(value).__name__
+                    for entry in entries or ()
+                    if isinstance(entry, Mapping)
+                    for key, value in sorted(entry.items(), key=str)
+                }
+                for kind, entries in zip(("volumes", "disks"), lists, strict=True)
+            },
         )
 
     async def async_get_dsm_update(self) -> SynoDsmUpdate:

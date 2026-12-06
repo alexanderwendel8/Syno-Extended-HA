@@ -89,7 +89,11 @@ DISK = SynoDisk(
     bad_sectors_exceeded=False,
     remaining_life_low=True,
 )
-STORAGE = SynoStorage(volumes={VOLUME.id: VOLUME}, disks={DISK.id: DISK})
+STORAGE = SynoStorage(
+    volumes={VOLUME.id: VOLUME},
+    disks={DISK.id: DISK},
+    field_types={"volumes": {"id": "str"}, "disks": {"id": "str", "temp": "int"}},
+)
 DSM_UPDATE = SynoDsmUpdate(available=True, version="DSM 7.3-81180", reboot="now")
 
 CONNECTION = {

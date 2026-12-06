@@ -21,6 +21,10 @@ All notable changes to this integration. New entries first go under
 - DSM update: attribute `reboot` on the update entity if an update was found (not yet
   checked on a NAS).
 
+- Diagnostics: for the group Storage they list the names of the fields the NAS reports per
+  volume and drive with the type of their values (no values). The API is not documented;
+  this tells what a NAS really delivers.
+
 All new values come from responses the integration already fetches; there are no
 additional requests to the NAS.
 

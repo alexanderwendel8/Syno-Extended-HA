@@ -178,6 +178,10 @@ async def test_storage(
         "last_update_success": True,
         "volume_states": ["normal"],
         "disk_states": ["normal"],
+        "field_types": {
+            "volumes": {"id": "str"},
+            "disks": {"id": "str", "temp": "int"},
+        },
     }
     assert diagnostics["utilization_coordinator"] == {
         "last_update_success": True,
