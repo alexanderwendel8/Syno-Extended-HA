@@ -7,6 +7,12 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+## 0.3.1
+
+More values from responses the integration already fetches: free space, details of drives
+and volumes, network interfaces, load average and temperature warning. **Checked on a
+DS718+ with one volume and one hard disk.**
+
 ### New
 
 - Storage: sensor **Volume *number* free** per volume (free space, calculated from size and
@@ -19,7 +25,8 @@ All notable changes to this integration. New entries first go under
   (checked on a DS718+; DSM 7.4.1 does not report the field for the bad sectors).
 - Storage: sensors bad sectors, firmware and compatibility and the binary sensor SSD per
   drive; the sensor RAID type and the binary sensors read-only and encrypted per volume
-  (not yet checked on a NAS). Binary sensors now only exist if the NAS reports the field
+  (checked on a DS718+; the meaning of the field behind "bad sectors" is not confirmed).
+  Binary sensors now only exist if the NAS reports the field
   they need; one created earlier without its field is removed.
 - DSM update: attribute `reboot` on the update entity if an update was found (not yet
   checked on a NAS).

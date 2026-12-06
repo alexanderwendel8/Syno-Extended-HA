@@ -28,7 +28,7 @@ Tested on one device:
 | Environment | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.3.0b1 (queries); switches, buttons and action with the pre-releases 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (containers) and 0.2.0b2 (projects) |
+| Syno Extended | 0.3.1b3 (queries); switches, buttons and action with the pre-releases 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (containers) and 0.2.0b2 (projects) |
 | Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 with two tasks, Container Manager with one project and one container, one volume and one drive |
 
 Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on,
@@ -131,7 +131,7 @@ keeps working.
 | Memory cached | Sensor | shown in MiB |
 
 The sensors per interface, load average, swap and the two memory values are checked on a
-DS718+ with the pre-release 0.3.1b1.
+DS718+.
 
 ### Storage
 
@@ -169,9 +169,10 @@ read; the diagnostics only contain states.
 
 Binary sensors only exist if the NAS reports the field they need; that depends on the
 DSM version. Volume free, file system and type, model, type and size of the drives and
-the binary sensor remaining life are checked on a DS718+ with the pre-release 0.3.1b1.
-Firmware, compatibility, bad sectors, RAID type, read-only, encrypted and SSD are **not
-yet checked on a NAS**.
+the binary sensor remaining life as well as firmware, compatibility, RAID type,
+read-only, encrypted and SSD are checked on a DS718+ (one volume, one hard disk without
+errors). The sensor bad sectors shows 0 there; whether the field `unc` really counts the
+bad sectors is **not confirmed**, because a drive with errors to compare is missing.
 
 ### DSM update
 
