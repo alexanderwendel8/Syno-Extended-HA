@@ -502,6 +502,9 @@ class SynoVolume:
     fs_type: str | None = None
     # Kind of the volume as DSM names it, e.g. "shr_without_disk_protect".
     device_type: str | None = None
+    raid_type: str | None = None
+    is_encrypted: bool | None = None
+    is_writable: bool | None = None
 
     @property
     def name(self) -> str:
@@ -521,6 +524,9 @@ class SynoVolume:
             used_bytes=_size(size, "used"),
             fs_type=_field(data, "fs_type", str),
             device_type=_field(data, "device_type", str),
+            raid_type=_field(data, "raidType", str),
+            is_encrypted=_field(data, "is_encrypted", bool),
+            is_writable=_field(data, "is_writable", bool),
         )
 
 
@@ -537,8 +543,15 @@ class SynoDisk:
     # Kind of the drive as DSM names it, e.g. "SATA".
     disk_type: str | None = None
     size_bytes: int | None = None
-    # More bad sectors than the threshold set in DSM.
+    # More bad sectors than the threshold set in DSM. DSM 7.4 on a DS718+ does
+    # not report this field.
     bad_sectors_exceeded: bool | None = None
+    # Field "unc"; presumably the number of bad sectors.
+    bad_sector_count: int | None = None
+    firmware: str | None = None
+    is_ssd: bool | None = None
+    # Whether Synology lists the drive as compatible, as DSM reports it.
+    compatibility: str | None = None
     # Remaining life (SSD) below the threshold set in DSM.
     remaining_life_low: bool | None = None
 
@@ -557,6 +570,10 @@ class SynoDisk:
             disk_type=_field(data, "diskType", str),
             size_bytes=_size(data, "size_total"),
             bad_sectors_exceeded=_field(data, "exceed_bad_sector_thr", bool),
+            bad_sector_count=_field(data, "unc", int),
+            firmware=_field(data, "firm", str),
+            is_ssd=_field(data, "isSsd", bool),
+            compatibility=_field(data, "compatibility", str),
             remaining_life_low=_field(data, "below_remain_life_thr", bool),
         )
 

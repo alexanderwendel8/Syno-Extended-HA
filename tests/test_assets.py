@@ -18,6 +18,7 @@ from custom_components.syno_extended.api import (
 from custom_components.syno_extended.binary_sensor import (
     DISK_BINARY_SENSORS,
     TEMPERATURE_WARNING,
+    VOLUME_BINARY_SENSORS,
 )
 from custom_components.syno_extended.button import (
     CONTAINER_RESTART,
@@ -243,9 +244,13 @@ def test_dsm_group_translations() -> None:
         assert binary[TEMPERATURE_WARNING.translation_key]["name"]
         for description in DISK_BINARY_SENSORS:
             assert binary[description.translation_key]["name"].startswith("{name} ")
+        for description in VOLUME_BINARY_SENSORS:
+            name = binary[description.translation_key]["name"]
+            assert name.startswith("Volume {name} ")
         assert set(binary) == {
             TEMPERATURE_WARNING.translation_key,
             *(description.translation_key for description in DISK_BINARY_SENSORS),
+            *(description.translation_key for description in VOLUME_BINARY_SENSORS),
         }
 
 

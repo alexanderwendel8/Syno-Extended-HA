@@ -133,7 +133,7 @@ andere läuft weiter.
 | Arbeitsspeicher im Cache | Sensor | Anzeige in MiB |
 
 Die Sensoren je Schnittstelle, Lastdurchschnitt, Swap und die beiden Arbeitsspeicher-Werte
-sind **noch an keinem NAS geprüft**.
+sind an einer DS718+ mit der Vorabversion 0.3.1b1 geprüft.
 
 ### Speicher
 
@@ -159,11 +159,21 @@ Laufwerke werden nicht ausgelesen; die Diagnosedaten enthalten nur Zustände.
 | *Laufwerk* Modell | Sensor (Diagnose) | Modellbezeichnung |
 | *Laufwerk* Typ | Sensor (Diagnose) | z. B. `SATA` |
 | *Laufwerk* Größe | Sensor (Diagnose) | Anzeige in TB |
-| *Laufwerk* defekte Sektoren über Schwellwert | Binärsensor | an, wenn DSM mehr defekte Sektoren zählt als der in DSM eingestellte Schwellwert |
+| *Laufwerk* Firmware | Sensor (Diagnose) | Firmware-Version |
+| *Laufwerk* Kompatibilität | Sensor (Diagnose) | Kompatibilitätsstatus, wie DSM ihn meldet |
+| *Laufwerk* fehlerhafte Sektoren | Sensor | Anzahl (Feld `unc`; die Bedeutung ist nicht dokumentiert) |
+| Volume *Nummer* RAID-Typ | Sensor (Diagnose) | wie DSM ihn meldet |
+| Volume *Nummer* schreibgeschützt | Binärsensor | an, wenn das Volume nicht beschreibbar ist |
+| Volume *Nummer* verschlüsselt | Binärsensor (Diagnose) | an bei einem verschlüsselten Volume |
+| *Laufwerk* SSD | Binärsensor (Diagnose) | an bei einer SSD |
+| *Laufwerk* defekte Sektoren über Schwellwert | Binärsensor | an, wenn DSM mehr defekte Sektoren zählt als der in DSM eingestellte Schwellwert; DSM 7.4.1 auf einer DS718+ meldet das Feld nicht |
 | *Laufwerk* Restlebensdauer unter Schwellwert | Binärsensor | an, wenn die Restlebensdauer (SSD) unter dem in DSM eingestellten Schwellwert liegt |
 
-Volume frei, Dateisystem und Typ, Modell, Typ und Größe der Laufwerke sowie die beiden
-Binärsensoren sind **noch an keinem NAS geprüft**.
+Binärsensoren entstehen nur, wenn das NAS das zugehörige Feld meldet; das hängt von der
+DSM-Version ab. Volume frei, Dateisystem und Typ, Modell, Typ und Größe der Laufwerke und
+der Binärsensor Restlebensdauer sind an einer DS718+ mit der Vorabversion 0.3.1b1
+geprüft. Firmware, Kompatibilität, fehlerhafte Sektoren, RAID-Typ, schreibgeschützt,
+verschlüsselt und SSD sind **noch an keinem NAS geprüft**.
 
 ### DSM-Aktualisierung
 

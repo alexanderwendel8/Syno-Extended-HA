@@ -10,17 +10,21 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 ### Neu
 
 - Speicher: Sensor **Volume *Nummer* frei** je Volume (freier Speicher, berechnet aus Größe
-  und belegt; noch an keinem NAS geprüft).
+  und belegt; an einer DS718+ geprüft).
 - Binärsensor **Temperaturwarnung** am NAS-Gerät (aus `SYNO.DSM.Info`).
 - Auslastung: Sensoren je Netzwerkschnittstelle (Download, Upload), Lastdurchschnitt
   (1, 5 und 15 Minuten), Swap-Auslastung, verfügbarer Arbeitsspeicher und Arbeitsspeicher
-  im Cache (noch an keinem NAS geprüft).
+  im Cache (an einer DS718+ geprüft).
 - Speicher: je Volume Dateisystem und Typ, je Laufwerk Modell, Typ und Größe sowie die
   Binärsensoren „defekte Sektoren über Schwellwert“ und „Restlebensdauer unter
-  Schwellwert“ (noch an keinem NAS geprüft).
+  Schwellwert“ (an einer DS718+ geprüft; DSM 7.4.1 meldet das Feld für die defekten
+  Sektoren nicht).
+- Speicher: je Laufwerk Sensoren fehlerhafte Sektoren, Firmware und Kompatibilität und der
+  Binärsensor SSD; je Volume der Sensor RAID-Typ und die Binärsensoren schreibgeschützt
+  und verschlüsselt (noch an keinem NAS geprüft). Binärsensoren entstehen nur noch, wenn
+  das NAS das zugehörige Feld meldet; ein zuvor angelegter ohne Feld wird entfernt.
 - DSM-Aktualisierung: Attribut `reboot` an der Update-Entität, wenn ein Update gefunden
   wurde (noch an keinem NAS geprüft).
-
 - Diagnosedaten: Für die Gruppe Speicher stehen dort die Namen der Felder, die das NAS je
   Volume und Laufwerk meldet, mit dem Datentyp ihrer Werte (keine Werte). Die API ist nicht
   dokumentiert; so lässt sich klären, was ein NAS tatsächlich liefert.

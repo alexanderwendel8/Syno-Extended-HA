@@ -130,8 +130,8 @@ keeps working.
 | Memory available | Sensor | shown in MiB |
 | Memory cached | Sensor | shown in MiB |
 
-The sensors per interface, load average, swap and the two memory values are **not yet
-checked on a NAS**.
+The sensors per interface, load average, swap and the two memory values are checked on a
+DS718+ with the pre-release 0.3.1b1.
 
 ### Storage
 
@@ -157,11 +157,21 @@ read; the diagnostics only contain states.
 | *Drive* model | Sensor (diagnostic) | model name |
 | *Drive* type | Sensor (diagnostic) | e.g. `SATA` |
 | *Drive* size | Sensor (diagnostic) | shown in TB |
-| *Drive* bad sectors above threshold | Binary sensor | on if DSM counts more bad sectors than the threshold set in DSM |
+| *Drive* firmware | Sensor (diagnostic) | firmware version |
+| *Drive* compatibility | Sensor (diagnostic) | compatibility state as DSM reports it |
+| *Drive* bad sectors | Sensor | count (field `unc`; its meaning is not documented) |
+| Volume *number* RAID type | Sensor (diagnostic) | as DSM reports it |
+| Volume *number* read-only | Binary sensor | on if the volume is not writable |
+| Volume *number* encrypted | Binary sensor (diagnostic) | on for an encrypted volume |
+| *Drive* SSD | Binary sensor (diagnostic) | on for an SSD |
+| *Drive* bad sectors above threshold | Binary sensor | on if DSM counts more bad sectors than the threshold set in DSM; DSM 7.4.1 on a DS718+ does not report the field |
 | *Drive* remaining life below threshold | Binary sensor | on if the remaining life (SSD) is below the threshold set in DSM |
 
-Volume free, file system and type, model, type and size of the drives and the two binary
-sensors are **not yet checked on a NAS**.
+Binary sensors only exist if the NAS reports the field they need; that depends on the
+DSM version. Volume free, file system and type, model, type and size of the drives and
+the binary sensor remaining life are checked on a DS718+ with the pre-release 0.3.1b1.
+Firmware, compatibility, bad sectors, RAID type, read-only, encrypted and SSD are **not
+yet checked on a NAS**.
 
 ### DSM update
 
