@@ -7,6 +7,10 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+### Documentation
+
+- README: the tested version is now 0.2.0.
+
 ## 0.2.0
 
 New API group Container Manager: containers and Compose projects as devices with status,

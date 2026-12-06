@@ -28,7 +28,7 @@ Tested on one device:
 | Environment | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.1.0 (queries); switches, buttons and action with the pre-release 0.0.1b9, which has the same code; Container Manager with the pre-releases 0.2.0b1 (containers) and 0.2.0b2 (projects) |
+| Syno Extended | 0.2.0 (queries); switches, buttons and action with the pre-releases 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (containers) and 0.2.0b2 (projects) |
 | Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 with two tasks, Container Manager with one project and one container |
 
 Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on,
