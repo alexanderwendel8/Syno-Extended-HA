@@ -10,17 +10,19 @@ All notable changes to this integration. New entries first go under
 ### New
 
 - Storage: sensor **Volume *number* free** per volume (free space, calculated from size and
-  used; not yet checked on a NAS).
+  used; checked on a DS718+).
 - Binary sensor **Temperature warning** on the NAS device (from `SYNO.DSM.Info`).
 - Utilization: sensors per network interface (download, upload), load average (1, 5 and
-  15 minutes), swap usage, memory available and memory cached (not yet checked on a
-  NAS).
+  15 minutes), swap usage, memory available and memory cached (checked on a DS718+).
 - Storage: file system and type per volume, model, type and size per drive, and the
-  binary sensors "bad sectors above threshold" and "remaining life below threshold" (not
-  yet checked on a NAS).
+  binary sensors "bad sectors above threshold" and "remaining life below threshold"
+  (checked on a DS718+; DSM 7.4.1 does not report the field for the bad sectors).
+- Storage: sensors bad sectors, firmware and compatibility and the binary sensor SSD per
+  drive; the sensor RAID type and the binary sensors read-only and encrypted per volume
+  (not yet checked on a NAS). Binary sensors now only exist if the NAS reports the field
+  they need; one created earlier without its field is removed.
 - DSM update: attribute `reboot` on the update entity if an update was found (not yet
   checked on a NAS).
-
 - Diagnostics: for the group Storage they list the names of the fields the NAS reports per
   volume and drive with the type of their values (no values). The API is not documented;
   this tells what a NAS really delivers.

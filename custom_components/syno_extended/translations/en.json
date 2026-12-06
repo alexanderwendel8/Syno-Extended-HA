@@ -96,6 +96,15 @@
       },
       "disk_remaining_life": {
         "name": "{name} remaining life below threshold"
+      },
+      "volume_read_only": {
+        "name": "Volume {name} read-only"
+      },
+      "volume_encrypted": {
+        "name": "Volume {name} encrypted"
+      },
+      "disk_ssd": {
+        "name": "{name} SSD"
       }
     },
     "sensor": {
@@ -338,6 +347,18 @@
       },
       "disk_size": {
         "name": "{name} size"
+      },
+      "volume_raid_type": {
+        "name": "Volume {name} RAID type"
+      },
+      "disk_bad_sectors": {
+        "name": "{name} bad sectors"
+      },
+      "disk_firmware": {
+        "name": "{name} firmware"
+      },
+      "disk_compatibility": {
+        "name": "{name} compatibility"
       }
     },
     "switch": {

@@ -285,6 +285,12 @@ VOLUME_SENSORS: tuple[SynoVolumeSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda volume: _text((volume.device_type or "",)),
     ),
+    SynoVolumeSensorDescription(
+        key="raid_type",
+        translation_key="volume_raid_type",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda volume: _text((volume.raid_type or "",)),
+    ),
 )
 
 DISK_SENSORS: tuple[SynoDiskSensorDescription, ...] = (
@@ -306,6 +312,24 @@ DISK_SENSORS: tuple[SynoDiskSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda disk: disk.temperature,
+    ),
+    SynoDiskSensorDescription(
+        key="bad_sectors",
+        translation_key="disk_bad_sectors",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda disk: disk.bad_sector_count,
+    ),
+    SynoDiskSensorDescription(
+        key="firmware",
+        translation_key="disk_firmware",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda disk: _text((disk.firmware or "",)),
+    ),
+    SynoDiskSensorDescription(
+        key="compatibility",
+        translation_key="disk_compatibility",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda disk: _text((disk.compatibility or "",)),
     ),
     SynoDiskSensorDescription(
         key="model",

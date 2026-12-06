@@ -6,6 +6,18 @@
         "state": {
           "on": "mdi:thermometer-alert"
         }
+      },
+      "volume_encrypted": {
+        "default": "mdi:lock-open-variant",
+        "state": {
+          "on": "mdi:lock"
+        }
+      },
+      "disk_ssd": {
+        "default": "mdi:harddisk",
+        "state": {
+          "on": "mdi:memory"
+        }
       }
     },
     "sensor": {
@@ -220,6 +232,18 @@
       },
       "disk_size": {
         "default": "mdi:harddisk"
+      },
+      "volume_raid_type": {
+        "default": "mdi:database-cog"
+      },
+      "disk_bad_sectors": {
+        "default": "mdi:harddisk-remove"
+      },
+      "disk_firmware": {
+        "default": "mdi:chip"
+      },
+      "disk_compatibility": {
+        "default": "mdi:check-decagram"
       }
     },
     "switch": {

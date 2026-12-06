@@ -76,6 +76,9 @@ VOLUME = SynoVolume(
     used_bytes=1024**4,
     fs_type="btrfs",
     device_type="basic",
+    raid_type="single",
+    is_encrypted=False,
+    is_writable=True,
 )
 DISK = SynoDisk(
     id="sda",
@@ -88,6 +91,10 @@ DISK = SynoDisk(
     size_bytes=10 * 1000**4,
     bad_sectors_exceeded=False,
     remaining_life_low=True,
+    bad_sector_count=2,
+    firmware="SC60",
+    is_ssd=False,
+    compatibility="support",
 )
 STORAGE = SynoStorage(
     volumes={VOLUME.id: VOLUME},

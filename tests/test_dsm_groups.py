@@ -135,6 +135,13 @@ async def test_storage(
     assert hass.states.get("sensor.ds920_drive_1_model").state == "WD100EFAX"
     assert hass.states.get("sensor.ds920_drive_1_type").state == "SATA"
     assert hass.states.get("sensor.ds920_drive_1_size").state == "10.0"
+    assert hass.states.get("sensor.ds920_volume_1_raid_type").state == "single"
+    assert hass.states.get("sensor.ds920_drive_1_bad_sectors").state == "2"
+    assert hass.states.get("sensor.ds920_drive_1_firmware").state == "SC60"
+    assert hass.states.get("sensor.ds920_drive_1_compatibility").state == "support"
+    assert hass.states.get("binary_sensor.ds920_volume_1_read_only").state == STATE_OFF
+    assert hass.states.get("binary_sensor.ds920_volume_1_encrypted").state == STATE_OFF
+    assert hass.states.get("binary_sensor.ds920_drive_1_ssd").state == STATE_OFF
     bad_sectors = "binary_sensor.ds920_drive_1_bad_sectors_above_threshold"
     assert hass.states.get(bad_sectors).state == STATE_OFF
     assert (
@@ -245,3 +252,32 @@ async def test_dsm_update(
     assert state.attributes["installed_version"] == "DSM 7.3-81180"
     assert state.attributes["latest_version"] == "DSM 7.3-81180"
     assert "reboot" not in state.attributes
+
+
+async def test_binary_sensor_of_unreported_field(
+    hass: HomeAssistant, dsm_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
+) -> None:
+    """A field the NAS does not report gets no entity; an old one is removed."""
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "binary_sensor",
+        DOMAIN,
+        f"{SERIAL}_storage_disks_sda_bad_sectors",
+        config_entry=dsm_entry,
+    )
+    mock_api["storage"].return_value = replace(
+        STORAGE,
+        volumes={VOLUME.id: replace(VOLUME, is_writable=False, is_encrypted=None)},
+        disks={DISK.id: replace(DISK, bad_sectors_exceeded=None)},
+    )
+    await _setup(hass, dsm_entry)
+    assert registry.async_get(old.entity_id) is None
+    assert hass.states.get(old.entity_id) is None
+    assert hass.states.get("binary_sensor.ds920_volume_1_encrypted") is None
+    assert hass.states.get("binary_sensor.ds920_volume_1_read_only").state == STATE_ON
+    assert (
+        hass.states.get(
+            "binary_sensor.ds920_drive_1_remaining_life_below_threshold"
+        ).state
+        == STATE_ON
+    )
