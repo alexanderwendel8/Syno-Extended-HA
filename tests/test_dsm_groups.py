@@ -110,6 +110,7 @@ async def test_storage(
     await _setup(hass, dsm_entry)
     assert hass.states.get(VOLUME_STATUS).state == "normal"
     assert hass.states.get("sensor.ds920_volume_1_used").state == "1024.0"
+    assert hass.states.get("sensor.ds920_volume_1_free").state == "3072.0"
     assert hass.states.get("sensor.ds920_volume_1_size").state == "4096.0"
     assert hass.states.get("sensor.ds920_volume_1_usage").state == "25.0"
     assert hass.states.get("sensor.ds920_drive_1_status").state == "normal"
@@ -137,6 +138,7 @@ async def test_storage(
     await _poll(hass, 301)
     assert hass.states.get(VOLUME_STATUS).state == STATE_UNKNOWN
     assert hass.states.get("sensor.ds920_volume_1_usage").state == STATE_UNKNOWN
+    assert hass.states.get("sensor.ds920_volume_1_free").state == "0.0"
     assert hass.states.get(DISK_TEMPERATURE) is None
     assert registry.async_get(DISK_TEMPERATURE) is None
 

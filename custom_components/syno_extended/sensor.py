@@ -185,6 +185,15 @@ VOLUME_SENSORS: tuple[SynoVolumeSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
     ),
     _volume_size_sensor(
+        "free",
+        lambda volume: (
+            None
+            if volume.used_bytes is None or volume.size_bytes is None
+            else max(volume.size_bytes - volume.used_bytes, 0)
+        ),
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    _volume_size_sensor(
         "size",
         lambda volume: volume.size_bytes,
         entity_category=EntityCategory.DIAGNOSTIC,

@@ -136,6 +136,7 @@ read; the diagnostics only contain states.
 |---|---|---|
 | Volume *number* status | Sensor | e.g. `normal` |
 | Volume *number* used | Sensor | shown in GiB |
+| Volume *number* free | Sensor | shown in GiB, calculated from size and used |
 | Volume *number* size | Sensor (diagnostic) | shown in GiB |
 | Volume *number* usage | Sensor | in %, calculated from used and size |
 | *Drive* status | Sensor | e.g. `normal`; *Drive* is the name from DSM, e.g. `Drive 1` |

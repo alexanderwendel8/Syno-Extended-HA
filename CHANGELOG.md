@@ -7,6 +7,11 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ## Unreleased
 
+### Neu
+
+- Speicher: Sensor **Volume *Nummer* frei** je Volume (freier Speicher, berechnet aus Größe
+  und belegt; noch an keinem NAS geprüft).
+
 ## 0.3.0
 
 Neue API-Gruppen von DSM selbst: Auslastung, Speicher (Volumes und Laufwerke) und

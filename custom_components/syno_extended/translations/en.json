@@ -271,6 +271,9 @@
       "volume_used": {
         "name": "Volume {name} used"
       },
+      "volume_free": {
+        "name": "Volume {name} free"
+      },
       "volume_size": {
         "name": "Volume {name} size"
       },

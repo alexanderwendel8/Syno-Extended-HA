@@ -156,6 +156,9 @@
       "volume_used": {
         "default": "mdi:database"
       },
+      "volume_free": {
+        "default": "mdi:database-outline"
+      },
       "volume_size": {
         "default": "mdi:database-outline"
       },

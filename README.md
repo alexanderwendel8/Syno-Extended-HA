@@ -138,6 +138,7 @@ Laufwerke werden nicht ausgelesen; die Diagnosedaten enthalten nur Zustände.
 |---|---|---|
 | Volume *Nummer* Status | Sensor | z. B. `normal` |
 | Volume *Nummer* belegt | Sensor | Anzeige in GiB |
+| Volume *Nummer* frei | Sensor | Anzeige in GiB, berechnet aus Größe und belegt |
 | Volume *Nummer* Größe | Sensor (Diagnose) | Anzeige in GiB |
 | Volume *Nummer* Belegung | Sensor | in %, berechnet aus belegt und Größe |
 | *Laufwerk* Status | Sensor | z. B. `normal`; *Laufwerk* ist der Name aus DSM, z. B. `Drive 1` |
