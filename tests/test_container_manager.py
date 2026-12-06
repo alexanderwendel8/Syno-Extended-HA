@@ -312,16 +312,16 @@ async def test_projects(
     assert devices["pihole"].via_device_id == project.id
     assert devices["db"].via_device_id == devices["DS920+"].id
 
-    assert hass.states.get("sensor.dns_status").state == "running"
-    assert hass.states.get("sensor.dns_containers").state == "1"
-    assert hass.states.get("switch.dns_running").state == STATE_ON
+    assert hass.states.get("sensor.dns_project_status").state == "running"
+    assert hass.states.get("sensor.dns_project_containers").state == "1"
+    assert hass.states.get("switch.dns_project_running").state == STATE_ON
 
     await hass.services.async_call(
-        "switch", "turn_off", {"entity_id": "switch.dns_running"}, blocking=True
+        "switch", "turn_off", {"entity_id": "switch.dns_project_running"}, blocking=True
     )
     mock_api["project_action"].assert_awaited_with("project-1", "stop")
     await hass.services.async_call(
-        "switch", "turn_on", {"entity_id": "switch.dns_running"}, blocking=True
+        "switch", "turn_on", {"entity_id": "switch.dns_project_running"}, blocking=True
     )
     mock_api["project_action"].assert_awaited_with("project-1", "start")
 
@@ -354,7 +354,10 @@ async def test_project_action_errors(
     mock_api["project_action"].side_effect = error
     with pytest.raises(HomeAssistantError) as err:
         await hass.services.async_call(
-            "switch", "turn_on", {"entity_id": "switch.dns_running"}, blocking=True
+            "switch",
+            "turn_on",
+            {"entity_id": "switch.dns_project_running"},
+            blocking=True,
         )
     assert err.value.translation_key == key
     assert err.value.translation_placeholders == placeholders
@@ -375,8 +378,8 @@ async def test_projects_come_and_go(
     await _poll(hass)
     devices = _devices(hass, container_entry)
     assert devices["pihole"].via_device_id == devices["dns"].id
-    assert hass.states.get("sensor.dns_status").state == "error"
-    assert hass.states.get("switch.dns_running").state == STATE_OFF
+    assert hass.states.get("sensor.dns_project_status").state == "error"
+    assert hass.states.get("switch.dns_project_running").state == STATE_OFF
 
     # Renamed, with a state the integration does not know and a short ID.
     mock_api["projects"].return_value = [
@@ -386,14 +389,14 @@ async def test_projects_come_and_go(
     devices = _devices(hass, container_entry)
     assert "dns" not in devices
     assert devices["pihole"].via_device_id == devices["resolver"].id
-    assert hass.states.get("sensor.dns_status").state == STATE_UNKNOWN
+    assert hass.states.get("sensor.dns_project_status").state == STATE_UNKNOWN
 
     # A refused request keeps the last known projects; logged once.
     mock_api["projects"].side_effect = SynoApiError("busy")
     await _poll(hass)
     await _poll(hass)
     assert "resolver" in _devices(hass, container_entry)
-    assert hass.states.get("sensor.dns_status").state == STATE_UNKNOWN
+    assert hass.states.get("sensor.dns_project_status").state == STATE_UNKNOWN
     assert caplog.text.count("Container Manager: projects failed") == 1
 
     # The project is deleted: its device goes, the container returns to the NAS.
@@ -403,4 +406,4 @@ async def test_projects_come_and_go(
     devices = _devices(hass, container_entry)
     assert "resolver" not in devices
     assert devices["pihole"].via_device_id == devices["DS920+"].id
-    assert hass.states.get("sensor.dns_status") is None
+    assert hass.states.get("sensor.dns_project_status") is None

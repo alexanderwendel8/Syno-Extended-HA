@@ -368,5 +368,16 @@ DS718+ mit DSM 7.4.1-90080 Update 2 und einem Container, über die Integration
 - `stop`, `start` und `restart` mit dem Parameter `name` funktionieren und antworten
   innerhalb weniger Sekunden.
 
+Mit der Vorabversion 0.2.0b2 und einem Projekt mit einem Container:
+
+- `SYNO.API.Info` meldet `SYNO.Docker.Project`; `list` liefert das Projekt mit UUID als
+  `id`, `name`, `status` `RUNNING` bzw. nach dem Stoppen `STOPPED`.
+- `containerIds` lässt sich dem Feld `id` der Container-Liste zuordnen (die Integration
+  vergleicht den gemeinsamen Anfang).
+- Die einfachen Methoden `start` und `stop` mit dem Parameter `id` funktionieren und
+  liefern die übliche JSON-Antwort (Frage 5, erster Teil). Nach `stop` meldete `list`
+  sofort `STOPPED`, die Container-Liste den Container aber erst beim nächsten Abruf rund
+  zehn Sekunden später als `exited`.
+
 Offen bleiben alle übrigen Fragen aus Abschnitt 10, auch die Berechtigung: Ob das
 verwendete Konto Administrator ist, wurde nicht festgehalten.

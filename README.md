@@ -20,7 +20,6 @@ Custom Integration für Home Assistant, die ein Synology NAS über die
 - **Container Manager** (wählbar): jeder Container als
   Gerät mit Status, CPU- und Arbeitsspeicherauslastung, Schalter zum Starten und Stoppen
   und Knopf *Neu starten*; Compose-Projekte als Gerät mit Status und Schalter
-  (**Projekte noch an keinem NAS geprüft**)
 
 ## Getestete Geräte
 
@@ -29,8 +28,8 @@ Getestet an einem Gerät:
 | Umgebung | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.1.0 (Abfragen); Schalter, Knöpfe und Aktion mit der im Code gleichen Vorabversion 0.0.1b9; Container Manager mit der Vorabversion 0.2.0b1 |
-| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 mit zwei Aufgaben, Container Manager mit einem Container |
+| Syno Extended | 0.1.0 (Abfragen); Schalter, Knöpfe und Aktion mit der im Code gleichen Vorabversion 0.0.1b9; Container Manager mit den Vorabversionen 0.2.0b1 (Container) und 0.2.0b2 (Projekte) |
+| Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 mit zwei Aufgaben, Container Manager mit einem Projekt und einem Container |
 
 Geprüft sind Einrichtung, Systemsensoren, die Entitäten für Virtual Machine Manager,
 Einschalten, *Ausschalten erzwingen* und die Auswahl *Autostart* (Aus, Letzter Zustand),
@@ -38,11 +37,12 @@ dazu von Download Station die Abfragen, der Schalter *Zeitplan*, die Aktion
 *Download hinzufügen* mit einer HTTPS-Adresse, die Knöpfe *alle pausieren* und
 *alle fortsetzen* sowie die Zählung von bis zu zwei Aufgaben (wartend, pausiert, lädt,
 abgeschlossen), und von Container Manager die Abfragen eines Containers, der Schalter
-*Gestartet* (Stoppen und Starten) und der Knopf *Neu starten*.
+*Gestartet* (Stoppen und Starten), der Knopf *Neu starten* sowie ein Projekt mit einem
+Container (Abfragen, Stoppen und Starten).
 Nicht geprüft sind 2-Faktor-Authentifizierung sowie von Download Station die Zustände
 „Seeding“ und „Fehler“ und andere Adressarten als HTTPS, von Container Manager andere
 Zustände als „Läuft“ und „Beendet“, mehrere Container, abgelehnte Aktionen, ein Konto
-ohne Administratorrechte und die Projekte.
+ohne Administratorrechte und der Projektzustand „Fehler“.
 
 ## Voraussetzungen
 
@@ -191,16 +191,20 @@ Umgebungsvariablen, Befehle und Labels der Container liest die Integration nicht
 
 #### Projekte
 
-**Noch an keinem NAS geprüft.** Meldet das NAS die Schnittstelle für Compose-Projekte
+**An einer DS718+ mit einem Projekt geprüft.** Meldet das NAS die Schnittstelle für Compose-Projekte
 (`SYNO.Docker.Project`; das ältere Paket „Docker“ hat sie nicht), ist jedes Projekt ein
 eigenes Gerät unterhalb des NAS. Die Container eines Projekts hängen dann unter dem
 Projekt statt direkt unter dem NAS. Die Compose-Datei ruft die Integration nicht ab.
 
 | Entität | Typ | Hinweis |
 |---|---|---|
-| Status | Sensor | Läuft, Gestoppt oder Fehler; andere Zustände erscheinen als unbekannt |
-| Container | Sensor (Diagnose) | Anzahl der Container des Projekts |
-| Gestartet | Schalter | startet und stoppt das Projekt; bei „Fehler“ ist er aus |
+| Projektstatus | Sensor | Läuft, Gestoppt oder Fehler; andere Zustände erscheinen als unbekannt |
+| Projekt-Container | Sensor (Diagnose) | Anzahl der Container des Projekts |
+| Projekt gestartet | Schalter | startet und stoppt das Projekt; bei „Fehler“ ist er aus |
+
+Die Namen beginnen mit „Projekt“, weil ein Projekt oft wie sein Container heißt. Nach dem
+Stoppen oder Starten eines Projekts folgt der Zustand seiner Container einige Sekunden
+später.
 
 Neue Container und Projekte erscheinen beim nächsten Abruf von selbst. Ein gelöschtes
 Projekt verliert sein Gerät; seine Container hängen danach wieder unter dem NAS. Wird ein Container gelöscht
