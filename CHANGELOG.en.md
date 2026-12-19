@@ -9,7 +9,7 @@ All notable changes to this integration. New entries first go under
 
 ### Development
 
-- `ruff` 0.17.7 for the lint check in CI (previously 0.17.6).
+- `ruff` 0.17.8 for the lint check in CI (previously 0.17.6).
 - GitHub Action `softprops/action-gh-release` v3.0.6 in the release and pre-release
   workflows (previously v3.0.5; maintenance release with updated dependencies).
 

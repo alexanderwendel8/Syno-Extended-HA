@@ -9,7 +9,7 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ### Entwicklung
 
-- `ruff` 0.17.7 für die Lint-Prüfung in der CI (bisher 0.17.6).
+- `ruff` 0.17.8 für die Lint-Prüfung in der CI (bisher 0.17.6).
 - GitHub Action `softprops/action-gh-release` v3.0.6 in den Workflows für Releases und
   Vorabversionen (bisher v3.0.5; Wartungsrelease mit aktualisierten Abhängigkeiten).
 
