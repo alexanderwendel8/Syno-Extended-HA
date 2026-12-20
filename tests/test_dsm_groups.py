@@ -254,6 +254,27 @@ async def test_dsm_update(
     assert "reboot" not in state.attributes
 
 
+async def test_bad_sectors_of_ssd(
+    hass: HomeAssistant, dsm_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
+) -> None:
+    """A drive without the counter gets no sensor; an old one is removed."""
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{SERIAL}_storage_disks_sda_bad_sectors",
+        config_entry=dsm_entry,
+    )
+    mock_api["storage"].return_value = replace(
+        STORAGE, disks={DISK.id: replace(DISK, bad_sector_count=None)}
+    )
+    await _setup(hass, dsm_entry)
+    assert registry.async_get(old.entity_id) is None
+    assert hass.states.get(old.entity_id) is None
+    assert hass.states.get("sensor.ds920_drive_1_bad_sectors") is None
+    assert hass.states.get("sensor.ds920_drive_1_status").state == "normal"
+
+
 async def test_binary_sensor_of_unreported_field(
     hass: HomeAssistant, dsm_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
 ) -> None:

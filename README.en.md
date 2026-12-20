@@ -23,13 +23,15 @@ Assistant user interface.
 
 ## Tested devices
 
-Tested on one device:
+Tested on three devices:
 
 | Environment | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.3.1b3 (queries); switches, buttons and action with the pre-releases 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (containers) and 0.2.0b2 (projects) |
+| Syno Extended | 0.3.1b3 (queries, DS718+) and 0.3.1 (queries, DS1825+ and DS916+); switches, buttons and action with the pre-releases 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (containers) and 0.2.0b2 (projects) |
 | Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 with two tasks, Container Manager with one project and one container, one volume and one drive |
+| Synology DS1825+ | DSM 7.4.1-90080 Update 2, three encrypted volumes, eight drives (three of them SSDs, one unused), Virtual Machine Manager with six virtual machines, Container Manager with 13 projects and 27 containers; queries only |
+| Synology DS916+ | DSM 7.4.1-90080 Update 2, login with 2-factor authentication, two volumes, eight drives (four of them in a DX513 expansion unit, two SSDs), Virtual Machine Manager with six virtual machines, Download Station 4.1-5012 with 16 tasks, Container Manager with one container; queries only |
 
 Checked are setup, system sensors, the entities for Virtual Machine Manager, powering on,
 *Force power off* and the *Autostart* select (Off, Last state), plus, for Download Station,
@@ -37,8 +39,9 @@ the queries, the *schedule* switch, the action *Add download* with an HTTPS addr
 buttons *pause all* and *resume all* and the counting of up to two tasks (waiting, paused,
 downloading, finished), and, for Container Manager, the queries of one container, the
 *Running* switch (stop and start), the *Restart* button and one project with one
-container (queries, stop and start).
-Not checked are 2-factor authentication and, for Download Station, the states "seeding"
+container (queries, stop and start). Switches, buttons and the action are only checked
+on the DS718+; on the DS1825+ and the DS916+ only setup and queries were looked at.
+Not checked are, for Download Station, the states "seeding"
 and "error" and address types other than HTTPS, and, for Container Manager, states
 other than "Running" and "Exited", several containers, rejected actions, an account
 without administrator rights and the project state "Error".
@@ -159,7 +162,7 @@ read; the diagnostics only contain states.
 | *Drive* size | Sensor (diagnostic) | shown in TB |
 | *Drive* firmware | Sensor (diagnostic) | firmware version |
 | *Drive* compatibility | Sensor (diagnostic) | compatibility state as DSM reports it |
-| *Drive* bad sectors | Sensor | count (field `unc`; its meaning is not documented) |
+| *Drive* bad sectors | Sensor | count (field `unc`; its meaning is not documented); not created for drives that report no value (SSDs report −1) |
 | Volume *number* RAID type | Sensor (diagnostic) | as DSM reports it |
 | Volume *number* read-only | Binary sensor | on if the volume is not writable |
 | Volume *number* encrypted | Binary sensor (diagnostic) | on for an encrypted volume |
@@ -173,6 +176,8 @@ the binary sensor remaining life as well as firmware, compatibility, RAID type,
 read-only, encrypted and SSD are checked on a DS718+ (one volume, one hard disk without
 errors). The sensor bad sectors shows 0 there; whether the field `unc` really counts the
 bad sectors is **not confirmed**, because a drive with errors to compare is missing.
+On a DS1825+ and a DS916+ (several volumes, encrypted volumes, SSDs, expansion unit) the
+queries return plausible values; there hard disks report 0 and SSDs −1 bad sectors.
 
 ### DSM update
 
@@ -278,7 +283,7 @@ instead of directly below the NAS. The integration does not request the Compose 
 
 | Entity | Type | Note |
 |---|---|---|
-| Project status | Sensor | Running, Stopped or Error; other states show as unknown |
+| Project status | Sensor | Running, Stopped, Error or Build failed; other states show as unknown |
 | Project containers | Sensor (diagnostic) | number of containers of the project |
 | Project running | Switch | starts and stops the project; off with "Error" |
 

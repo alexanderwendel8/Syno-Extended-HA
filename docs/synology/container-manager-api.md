@@ -379,5 +379,9 @@ Mit der Vorabversion 0.2.0b2 und einem Projekt mit einem Container:
   sofort `STOPPED`, die Container-Liste den Container aber erst beim nächsten Abruf rund
   zehn Sekunden später als `exited`.
 
+Mit Version 0.3.1 an einer DS1825+ mit 13 Projekten: Ein Projekt meldete als `status`
+(in Kleinbuchstaben) `build_failed`; die Integration führt den Zustand seitdem in
+`DOCKER_PROJECT_STATES`. Bei den Containern trat zusätzlich `created` auf.
+
 Offen bleiben alle übrigen Fragen aus Abschnitt 10, auch die Berechtigung: Ob das
 verwendete Konto Administrator ist, wurde nicht festgehalten.

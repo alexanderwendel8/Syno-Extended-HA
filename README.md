@@ -23,13 +23,15 @@ Custom Integration für Home Assistant, die ein Synology NAS über die
 
 ## Getestete Geräte
 
-Getestet an einem Gerät:
+Getestet an drei Geräten:
 
 | Umgebung | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.3.1b3 (Abfragen); Schalter, Knöpfe und Aktion mit den Vorabversionen 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (Container) und 0.2.0b2 (Projekte) |
+| Syno Extended | 0.3.1b3 (Abfragen, DS718+) und 0.3.1 (Abfragen, DS1825+ und DS916+); Schalter, Knöpfe und Aktion mit den Vorabversionen 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (Container) und 0.2.0b2 (Projekte) |
 | Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager mit einem Host und einer virtuellen Maschine, Download Station 4.1-5012 mit zwei Aufgaben, Container Manager mit einem Projekt und einem Container, ein Volume und ein Laufwerk |
+| Synology DS1825+ | DSM 7.4.1-90080 Update 2, drei verschlüsselte Volumes, acht Laufwerke (davon drei SSDs, eine unbenutzt), Virtual Machine Manager mit sechs virtuellen Maschinen, Container Manager mit 13 Projekten und 27 Containern; nur Abfragen |
+| Synology DS916+ | DSM 7.4.1-90080 Update 2, Anmeldung mit 2-Faktor-Authentifizierung, zwei Volumes, acht Laufwerke (vier davon in einer Erweiterungseinheit DX513, zwei SSDs), Virtual Machine Manager mit sechs virtuellen Maschinen, Download Station 4.1-5012 mit 16 Aufgaben, Container Manager mit einem Container; nur Abfragen |
 
 Geprüft sind Einrichtung, Systemsensoren, die Entitäten für Virtual Machine Manager,
 Einschalten, *Ausschalten erzwingen* und die Auswahl *Autostart* (Aus, Letzter Zustand),
@@ -38,8 +40,10 @@ dazu von Download Station die Abfragen, der Schalter *Zeitplan*, die Aktion
 *alle fortsetzen* sowie die Zählung von bis zu zwei Aufgaben (wartend, pausiert, lädt,
 abgeschlossen), und von Container Manager die Abfragen eines Containers, der Schalter
 *Gestartet* (Stoppen und Starten), der Knopf *Neu starten* sowie ein Projekt mit einem
-Container (Abfragen, Stoppen und Starten).
-Nicht geprüft sind 2-Faktor-Authentifizierung sowie von Download Station die Zustände
+Container (Abfragen, Stoppen und Starten). Schalter, Knöpfe und die Aktion sind nur an
+der DS718+ geprüft; an der DS1825+ und der DS916+ wurden nur Einrichtung und Abfragen
+angesehen.
+Nicht geprüft sind von Download Station die Zustände
 „Seeding“ und „Fehler“ und andere Adressarten als HTTPS, von Container Manager andere
 Zustände als „Läuft“ und „Beendet“, mehrere Container, abgelehnte Aktionen, ein Konto
 ohne Administratorrechte und der Projektzustand „Fehler“.
@@ -161,7 +165,7 @@ Laufwerke werden nicht ausgelesen; die Diagnosedaten enthalten nur Zustände.
 | *Laufwerk* Größe | Sensor (Diagnose) | Anzeige in TB |
 | *Laufwerk* Firmware | Sensor (Diagnose) | Firmware-Version |
 | *Laufwerk* Kompatibilität | Sensor (Diagnose) | Kompatibilitätsstatus, wie DSM ihn meldet |
-| *Laufwerk* fehlerhafte Sektoren | Sensor | Anzahl (Feld `unc`; die Bedeutung ist nicht dokumentiert) |
+| *Laufwerk* fehlerhafte Sektoren | Sensor | Anzahl (Feld `unc`; die Bedeutung ist nicht dokumentiert); entsteht nicht für Laufwerke, die keinen Wert melden (SSDs melden −1) |
 | Volume *Nummer* RAID-Typ | Sensor (Diagnose) | wie DSM ihn meldet |
 | Volume *Nummer* schreibgeschützt | Binärsensor | an, wenn das Volume nicht beschreibbar ist |
 | Volume *Nummer* verschlüsselt | Binärsensor (Diagnose) | an bei einem verschlüsselten Volume |
@@ -175,7 +179,9 @@ der Binärsensor Restlebensdauer sowie Firmware, Kompatibilität, RAID-Typ,
 schreibgeschützt, verschlüsselt und SSD sind an einer DS718+ geprüft (ein Volume, eine
 Festplatte ohne Fehler). Der Sensor fehlerhafte Sektoren zeigt dort 0; ob das Feld `unc`
 wirklich die fehlerhaften Sektoren zählt, ist **nicht bestätigt**, weil ein Laufwerk mit
-Fehlern zum Vergleich fehlt.
+Fehlern zum Vergleich fehlt. An einer DS1825+ und einer DS916+ (mehrere Volumes,
+verschlüsselte Volumes, SSDs, Erweiterungseinheit) liefern die Abfragen plausible Werte;
+dort melden Festplatten 0 und SSDs −1 fehlerhafte Sektoren.
 
 ### DSM-Aktualisierung
 
@@ -281,7 +287,7 @@ Projekt statt direkt unter dem NAS. Die Compose-Datei ruft die Integration nicht
 
 | Entität | Typ | Hinweis |
 |---|---|---|
-| Projektstatus | Sensor | Läuft, Gestoppt oder Fehler; andere Zustände erscheinen als unbekannt |
+| Projektstatus | Sensor | Läuft, Gestoppt, Fehler oder Erstellung fehlgeschlagen; andere Zustände erscheinen als unbekannt |
 | Projekt-Container | Sensor (Diagnose) | Anzahl der Container des Projekts |
 | Projekt gestartet | Schalter | startet und stoppt das Projekt; bei „Fehler“ ist er aus |
 

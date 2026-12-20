@@ -7,6 +7,18 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+### Fixed
+
+- The project status sensor knows the state "Build failed" (`build_failed`); so far it
+  showed "unknown" for it. Seen on a DS1825+.
+- The bad sectors sensor no longer shows −1 for SSDs: if a drive reports no value, the
+  sensor is not created and an existing one is removed.
+
+### Documentation
+
+- README: DS1825+ and DS916+ as tested devices (queries only), including login with
+  2-factor authentication, several and encrypted volumes, SSDs and an expansion unit.
+
 ### Development
 
 - `ruff` 0.17.8 for the lint check in CI (previously 0.17.6).
