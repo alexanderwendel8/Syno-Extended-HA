@@ -7,6 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ## Unreleased
 
+### Behoben
+
+- Der Sensor Projektstatus kennt den Zustand „Erstellung fehlgeschlagen“ (`build_failed`);
+  bisher zeigte er dafür „unbekannt“. An einer DS1825+ gesehen.
+- Der Sensor fehlerhafte Sektoren zeigt bei SSDs nicht mehr −1: Meldet ein Laufwerk keinen
+  Wert, entsteht der Sensor nicht, ein vorhandener wird entfernt.
+
+### Dokumentation
+
+- README: DS1825+ und DS916+ als getestete Geräte (nur Abfragen), darunter Anmeldung mit
+  2-Faktor-Authentifizierung, mehrere und verschlüsselte Volumes, SSDs und eine
+  Erweiterungseinheit.
+
 ### Entwicklung
 
 - `ruff` 0.17.8 für die Lint-Prüfung in der CI (bisher 0.17.6).

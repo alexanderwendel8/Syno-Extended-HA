@@ -264,7 +264,8 @@
         "state": {
           "running": "Running",
           "stopped": "Stopped",
-          "error": "Error"
+          "error": "Error",
+          "build_failed": "Build failed"
         }
       },
       "project_containers": {

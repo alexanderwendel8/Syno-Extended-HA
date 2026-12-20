@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
 from homeassistant.components.sensor import (
+    DOMAIN as SENSOR_DOMAIN,
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
@@ -20,6 +21,7 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import SynoExtendedConfigEntry
@@ -35,6 +37,7 @@ from .api import (
     SynoDisk,
     SynoNetworkInterface,
     SynoProject,
+    SynoStorage,
     SynoSystemInfo,
     SynoUtilization,
     SynoVmGuest,
@@ -42,6 +45,7 @@ from .api import (
     SynoVmStorage,
     SynoVolume,
 )
+from .const import DOMAIN
 from .coordinator import SynoDownloadData, SynoPollCoordinator
 from .entity import (
     SynoContainerEntity,
@@ -218,6 +222,8 @@ class SynoDiskSensorDescription(SensorEntityDescription):
     """Describes a sensor of a drive."""
 
     value_fn: Callable[[SynoDisk], int | str | None]
+    # Only created for a drive that reports the value.
+    optional: bool = False
 
 
 def _volume_size_sensor(
@@ -318,6 +324,7 @@ DISK_SENSORS: tuple[SynoDiskSensorDescription, ...] = (
         translation_key="disk_bad_sectors",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda disk: disk.bad_sector_count,
+        optional=True,
     ),
     SynoDiskSensorDescription(
         key="firmware",
@@ -726,6 +733,26 @@ def _enum_value[T: (float, str, None)](
     return value
 
 
+def _disk_sensors(
+    hass: HomeAssistant, storage: SynoPollCoordinator[SynoStorage], disk: SynoDisk
+) -> Iterable[SynoStorageSensor]:
+    """Return the sensors of a drive.
+
+    An optional sensor whose value the drive does not report (bad sectors of an
+    SSD) is left out; one an earlier version created is removed from the
+    registry.
+    """
+    registry = er.async_get(hass)
+    for description in DISK_SENSORS:
+        entity = SynoStorageSensor(storage, "disks", disk, description)
+        if not description.optional or description.value_fn(disk) is not None:
+            yield entity
+        elif entity_id := registry.async_get_entity_id(
+            SENSOR_DOMAIN, DOMAIN, entity.unique_id
+        ):
+            registry.async_remove(entity_id)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: SynoExtendedConfigEntry,
@@ -774,11 +801,8 @@ async def async_setup_entry(
                 storage,
                 async_add_entities,
                 lambda data: data.disks,
-                lambda disk_id: (
-                    SynoStorageSensor(
-                        storage, "disks", storage.data.disks[disk_id], description
-                    )
-                    for description in DISK_SENSORS
+                lambda disk_id: _disk_sensors(
+                    hass, storage, storage.data.disks[disk_id]
                 ),
             )
         )

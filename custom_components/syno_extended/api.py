@@ -240,8 +240,9 @@ DOCKER_CONTAINER_STATES = (
 )
 DOCKER_CONTAINER_ACTIONS = ("start", "stop", "restart")
 # States of a project (``status`` of ``SYNO.Docker.Project``, in lower case).
-# No official list: these three were seen, others are likely.
-DOCKER_PROJECT_STATES = ("running", "stopped", "error")
+# No official list: these were seen ("build_failed" on a DS1825+), others are
+# likely.
+DOCKER_PROJECT_STATES = ("running", "stopped", "error", "build_failed")
 DOCKER_PROJECT_ACTIONS = ("start", "stop")
 # Start, stop and restart only answer once the container has changed its
 # state, which takes several seconds.
@@ -530,6 +531,12 @@ class SynoVolume:
         )
 
 
+def _count(data: Mapping[str, Any], key: str) -> int | None:
+    """Return a counter; a negative value means DSM has none."""
+    value = _field(data, key, int)
+    return None if value is None or value < 0 else value
+
+
 @dataclass(frozen=True, slots=True)
 class SynoDisk:
     """A drive of the NAS (``SYNO.Storage.CGI.Storage``, ``load_info``)."""
@@ -546,7 +553,8 @@ class SynoDisk:
     # More bad sectors than the threshold set in DSM. DSM 7.4 on a DS718+ does
     # not report this field.
     bad_sectors_exceeded: bool | None = None
-    # Field "unc"; presumably the number of bad sectors.
+    # Field "unc"; presumably the number of bad sectors. SSDs report -1, which
+    # is taken as "does not apply" (seen on a DS1825+ and a DS916+).
     bad_sector_count: int | None = None
     firmware: str | None = None
     is_ssd: bool | None = None
@@ -570,7 +578,7 @@ class SynoDisk:
             disk_type=_field(data, "diskType", str),
             size_bytes=_size(data, "size_total"),
             bad_sectors_exceeded=_field(data, "exceed_bad_sector_thr", bool),
-            bad_sector_count=_field(data, "unc", int),
+            bad_sector_count=_count(data, "unc"),
             firmware=_field(data, "firm", str),
             is_ssd=_field(data, "isSsd", bool),
             compatibility=_field(data, "compatibility", str),

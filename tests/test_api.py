@@ -10,6 +10,7 @@ import pytest
 
 from custom_components.syno_extended.api import (
     DOCKER_ACTION_TIMEOUT,
+    DOCKER_PROJECT_STATES,
     REQUEST_TIMEOUT,
     SynoApiClient,
     SynoApiError,
@@ -1395,6 +1396,20 @@ async def test_storage() -> None:
     for _ in range(2):
         with pytest.raises(SynoResponseError):
             await client.async_get_storage()
+
+
+def test_bad_sectors_of_ssd() -> None:
+    """An SSD reports -1 bad sectors: taken as no value."""
+    assert SynoDisk.from_api({"id": "sda", "unc": -1}).bad_sector_count is None
+    assert SynoDisk.from_api({"id": "sda", "unc": 0}).bad_sector_count == 0
+    assert SynoDisk.from_api({"id": "sda"}).bad_sector_count is None
+
+
+def test_project_build_failed() -> None:
+    """The state of a project whose build failed is known."""
+    project = SynoProject.from_api({"id": "1", "name": "web", "status": "BUILD_FAILED"})
+    assert project.status == "build_failed"
+    assert project.status in DOCKER_PROJECT_STATES
 
 
 async def test_dsm_update() -> None:
