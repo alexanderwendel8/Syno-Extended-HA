@@ -31,6 +31,8 @@ Korrekturen aus dem Test an zwei weiteren Geräten: Der Projektstatus kennt
 - `ruff` 0.17.8 für die Lint-Prüfung in der CI (bisher 0.17.6).
 - GitHub Action `softprops/action-gh-release` v3.0.6 in den Workflows für Releases und
   Vorabversionen (bisher v3.0.5; Wartungsrelease mit aktualisierten Abhängigkeiten).
+- Tests: `habluetooth` auf Versionen vor 10 begrenzt, weil das Test-Plugin mit
+  `habluetooth` 10 in jedem Test scheitert.
 
 ## 0.3.1
 
