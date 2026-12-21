@@ -7,6 +7,11 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+## 0.3.2
+
+Fixes from testing on two more devices: the project status knows "Build failed", and SSDs
+no longer get a bad sectors sensor. **Checked on a DS1825+ and a DS916+.**
+
 ### Fixed
 
 - The project status sensor knows the state "Build failed" (`build_failed`); so far it
@@ -24,6 +29,8 @@ All notable changes to this integration. New entries first go under
 - `ruff` 0.17.8 for the lint check in CI (previously 0.17.6).
 - GitHub Action `softprops/action-gh-release` v3.0.6 in the release and pre-release
   workflows (previously v3.0.5; maintenance release with updated dependencies).
+- Tests: `habluetooth` limited to versions before 10, because the test plugin fails in
+  every test with `habluetooth` 10.
 
 ## 0.3.1
 
