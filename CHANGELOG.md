@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ## Unreleased
 
+## 0.3.2
+
+Korrekturen aus dem Test an zwei weiteren Geräten: Der Projektstatus kennt
+„Erstellung fehlgeschlagen“, und SSDs bekommen keinen Sensor für fehlerhafte Sektoren mehr.
+**An einer DS1825+ und einer DS916+ geprüft.**
+
 ### Behoben
 
 - Der Sensor Projektstatus kennt den Zustand „Erstellung fehlgeschlagen“ (`build_failed`);

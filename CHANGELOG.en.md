@@ -7,6 +7,11 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+## 0.3.2
+
+Fixes from testing on two more devices: the project status knows "Build failed", and SSDs
+no longer get a bad sectors sensor. **Checked on a DS1825+ and a DS916+.**
+
 ### Fixed
 
 - The project status sensor knows the state "Build failed" (`build_failed`); so far it
