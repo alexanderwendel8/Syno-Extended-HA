@@ -7,6 +7,13 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+## 0.3.3
+
+A notice under "Repairs" if the account lacks the permission for Download Station, entity
+IDs with the name of the NAS for virtual machines, containers and projects, and no more
+empty description sensor. **Notice and description sensor checked on a DS1825+, DS916+ and
+DS718+; the new entity IDs only with automated tests.**
+
 ### New
 
 - Download Station: if the account lacks the permission, Home Assistant shows a notice
