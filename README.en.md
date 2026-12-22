@@ -112,6 +112,11 @@ asks for the new one.
 | Temperature warning | Binary sensor | on if DSM warns about the system temperature; not yet checked in the state "on" |
 | Last boot | Sensor (diagnostic) | point in time, calculated from the uptime of the NAS; only changes if it differs by more than two minutes |
 
+The entity IDs start with the name of the NAS, also for virtual machines, containers and
+projects (e.g. `sensor.ds920_windows_11_status`). That keeps objects of the same name on
+several NAS apart. Entities that a version up to 0.3.2 created keep their previous ID
+without the name of the NAS.
+
 ### Utilization
 
 With the API group **Utilization** the NAS device shows what the Resource Monitor of DSM
@@ -221,7 +226,7 @@ Every virtual machine is a device of its own below the NAS:
 | Storage | Sensor (diagnostic) | name of the VMM storage |
 | MAC address | Sensor (diagnostic) | separated by commas for several network cards |
 | Network | Sensor (diagnostic) | network group(s) of the network cards |
-| Description | Sensor (diagnostic) | description from Virtual Machine Manager |
+| Description | Sensor (diagnostic) | description from Virtual Machine Manager; only created for machines with a description (one added later appears after reloading the integration) |
 
 Hosts and storages of the cluster are sensors of the NAS device; the name of the host or
 storage is part of the entity name:
@@ -307,7 +312,8 @@ Only with the API group *Download Station* turned on. It is based on Synology's 
 
 **Requirement:** The DSM account needs the application privilege for Download Station
 (DSM: *Control Panel → User & Group → edit the account → Applications*). Without it the
-entities are unavailable and the reason is in the log.
+entities are unavailable, the reason is in the log and Home Assistant shows a notice under
+*Settings → Repairs* until the permission is granted or the group is turned off.
 
 All entities belong to the NAS device. Counted are the tasks the DSM account sees in
 Download Station. The integration does not read titles, addresses or owners of the

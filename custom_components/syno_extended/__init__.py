@@ -9,7 +9,11 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers import (
+    config_validation as cv,
+    device_registry as dr,
+    issue_registry as ir,
+)
 from homeassistant.helpers.typing import ConfigType
 
 from .api import (
@@ -41,6 +45,7 @@ from .coordinator import (
     SynoPollCoordinator,
     SynoSystemCoordinator,
     SynoVmmCoordinator,
+    download_permission_issue_id,
 )
 from .entity import nas_device_attributes
 from .services import async_setup_services
@@ -252,5 +257,7 @@ async def async_unload_entry(
     """Unload a config entry and close the DSM session."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
+        # Raised again at the next setup if the permission is still missing.
+        ir.async_delete_issue(hass, DOMAIN, download_permission_issue_id(entry))
         await _async_logout(entry.runtime_data.client)
     return unloaded

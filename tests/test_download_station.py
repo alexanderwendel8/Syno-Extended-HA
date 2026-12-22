@@ -10,7 +10,11 @@ from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import (
@@ -282,11 +286,35 @@ async def test_permission_lost_starts_reauth(
     assert hass.states.get(f"{PREFIX}tasks").state == STATE_UNAVAILABLE
     assert "lacks the permission for Download Station" in caplog.text
     assert "getinfo refused (error code 105)" in caplog.text
+    # A repair issue names the NAS; it goes once the permission is back.
+    issues = ir.async_get(hass)
+    issue_id = f"download_station_permission_{download_entry.entry_id}"
+    issue = issues.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.translation_key == "download_station_permission"
+    assert issue.translation_placeholders == {"name": download_entry.title}
+    mock_api["download_info"].side_effect = None
+    await _poll(hass)
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+    assert hass.states.get(f"{PREFIX}tasks").state != STATE_UNAVAILABLE
 
     mock_api["download_info"].side_effect = SynoInvalidAuth("invalid_auth")
     await _poll(hass)
     flows = hass.config_entries.flow.async_progress()
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
+
+
+async def test_permission_issue_removed_on_unload(
+    hass: HomeAssistant, download_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
+) -> None:
+    """The repair issue of a missing permission does not outlive the entry."""
+    mock_api["download_info"].side_effect = SynoPermissionDenied("refused")
+    await _setup(hass, download_entry)
+    issues = ir.async_get(hass)
+    issue_id = f"download_station_permission_{download_entry.entry_id}"
+    assert issues.async_get_issue(DOMAIN, issue_id) is not None
+    assert await hass.config_entries.async_unload(download_entry.entry_id)
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
 
 
 async def test_unload_cancels_follow_up(

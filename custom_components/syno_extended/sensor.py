@@ -46,7 +46,7 @@ from .api import (
     SynoVolume,
 )
 from .const import DOMAIN
-from .coordinator import SynoDownloadData, SynoPollCoordinator
+from .coordinator import SynoDownloadData, SynoPollCoordinator, SynoVmmCoordinator
 from .entity import (
     SynoContainerEntity,
     SynoDownloadEntity,
@@ -383,6 +383,8 @@ class SynoVmSensorDescription(SensorEntityDescription):
     """Describes a sensor of a virtual machine."""
 
     value_fn: Callable[[SynoVmGuest], int | str | None]
+    # Only created for a machine that reports the value.
+    optional: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -458,6 +460,7 @@ VM_SENSORS: tuple[SynoVmSensorDescription, ...] = (
         translation_key="vm_description",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda guest: _text((guest.description or "",)),
+        optional=True,
     ),
 )
 
@@ -733,24 +736,57 @@ def _enum_value[T: (float, str, None)](
     return value
 
 
+def _reported[T: SensorEntity](
+    hass: HomeAssistant, entities: Iterable[tuple[T, bool]]
+) -> Iterable[T]:
+    """Return the sensors without those whose value the NAS does not report.
+
+    Each entity comes with whether it is to be created. One that is left out
+    (bad sectors of an SSD, description of a machine without one) is removed
+    from the registry if an earlier version or an earlier state created it.
+    """
+    registry = er.async_get(hass)
+    for entity, wanted in entities:
+        if wanted:
+            yield entity
+        elif entity.unique_id and (
+            entity_id := registry.async_get_entity_id(
+                SENSOR_DOMAIN, DOMAIN, entity.unique_id
+            )
+        ):
+            registry.async_remove(entity_id)
+
+
 def _disk_sensors(
     hass: HomeAssistant, storage: SynoPollCoordinator[SynoStorage], disk: SynoDisk
 ) -> Iterable[SynoStorageSensor]:
-    """Return the sensors of a drive.
+    """Return the sensors of a drive that reports their values."""
+    return _reported(
+        hass,
+        (
+            (
+                SynoStorageSensor(storage, "disks", disk, description),
+                not description.optional or description.value_fn(disk) is not None,
+            )
+            for description in DISK_SENSORS
+        ),
+    )
 
-    An optional sensor whose value the drive does not report (bad sectors of an
-    SSD) is left out; one an earlier version created is removed from the
-    registry.
-    """
-    registry = er.async_get(hass)
-    for description in DISK_SENSORS:
-        entity = SynoStorageSensor(storage, "disks", disk, description)
-        if not description.optional or description.value_fn(disk) is not None:
-            yield entity
-        elif entity_id := registry.async_get_entity_id(
-            SENSOR_DOMAIN, DOMAIN, entity.unique_id
-        ):
-            registry.async_remove(entity_id)
+
+def _vm_sensors(
+    hass: HomeAssistant, vmm: SynoVmmCoordinator, guest: SynoVmGuest
+) -> Iterable[SynoVmSensor]:
+    """Return the sensors of a virtual machine that reports their values."""
+    return _reported(
+        hass,
+        (
+            (
+                SynoVmSensor(vmm, guest, description),
+                not description.optional or description.value_fn(guest) is not None,
+            )
+            for description in VM_SENSORS
+        ),
+    )
 
 
 async def async_setup_entry(
@@ -848,10 +884,7 @@ async def async_setup_entry(
             vmm,
             async_add_entities,
             lambda data: data.guests,
-            lambda guest_id: (
-                SynoVmSensor(vmm, vmm.data.guests[guest_id], description)
-                for description in VM_SENSORS
-            ),
+            lambda guest_id: _vm_sensors(hass, vmm, vmm.data.guests[guest_id]),
         )
     )
     entry.async_on_unload(

@@ -115,6 +115,11 @@ Home Assistant nach dem neuen.
 | Temperaturwarnung | Binärsensor | an, wenn DSM vor der Systemtemperatur warnt; noch nicht im Zustand „an“ geprüft |
 | Letzter Start | Sensor (Diagnose) | Zeitpunkt, berechnet aus der Laufzeit des NAS; ändert sich erst bei mehr als zwei Minuten Abweichung |
 
+Die Entitäts-IDs beginnen mit dem Namen des NAS, auch bei virtuellen Maschinen, Containern
+und Projekten (z. B. `sensor.ds920_windows_11_status`). So bleiben gleichnamige Objekte auf
+mehreren NAS unterscheidbar. Entitäten, die eine Version bis 0.3.2 angelegt hat, behalten
+ihre bisherige ID ohne den Namen des NAS.
+
 ### Auslastung
 
 Mit der API-Gruppe **Auslastung** zeigt das NAS-Gerät, was auch der Ressourcen-Monitor
@@ -225,7 +230,7 @@ Jede virtuelle Maschine ist ein eigenes Gerät unterhalb des NAS:
 | Speicherort | Sensor (Diagnose) | Name des VMM-Speichers |
 | MAC-Adresse | Sensor (Diagnose) | bei mehreren Netzwerkkarten durch Komma getrennt |
 | Netzwerk | Sensor (Diagnose) | Netzwerkgruppe(n) der Netzwerkkarten |
-| Beschreibung | Sensor (Diagnose) | Beschreibung aus Virtual Machine Manager |
+| Beschreibung | Sensor (Diagnose) | Beschreibung aus Virtual Machine Manager; entsteht nur für Maschinen mit Beschreibung (eine später ergänzte erscheint nach dem Neuladen der Integration) |
 
 Hosts und Speicher des Clusters sind Sensoren am NAS-Gerät; der Name des Hosts bzw.
 Speichers steht im Entitätsnamen:
@@ -311,7 +316,9 @@ Nur mit eingeschalteter API-Gruppe *Download Station*. Grundlage ist die offizie
 
 **Voraussetzung:** Das DSM-Konto braucht die Anwendungsberechtigung für Download Station
 (DSM: *Systemsteuerung → Benutzer und Gruppe → Konto bearbeiten → Anwendungen*). Fehlt
-sie, sind die Entitäten nicht verfügbar und der Grund steht im Protokoll.
+sie, sind die Entitäten nicht verfügbar, der Grund steht im Protokoll und Home Assistant
+zeigt unter *Einstellungen → Reparaturen* einen Hinweis, bis die Berechtigung erteilt oder
+die Gruppe abgewählt ist.
 
 Alle Entitäten gehören zum NAS-Gerät. Gezählt werden die Aufgaben, die das DSM-Konto in
 Download Station sieht. Titel, Adressen und Besitzer der Aufgaben liest die Integration

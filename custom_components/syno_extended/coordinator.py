@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -311,6 +311,11 @@ class SynoDownloadData:
     schedule_enabled: bool | None = None
 
 
+def download_permission_issue_id(entry: SynoExtendedConfigEntry) -> str:
+    """Return the ID of the repair issue for a missing permission."""
+    return f"download_station_permission_{entry.entry_id}"
+
+
 class SynoDownloadCoordinator(SynoGroupCoordinator[SynoDownloadData]):
     """Polls Download Station (API group ``download_station``)."""
 
@@ -335,9 +340,10 @@ class SynoDownloadCoordinator(SynoGroupCoordinator[SynoDownloadData]):
 
     async def _async_update_data(self) -> SynoDownloadData:
         """Fetch version, speeds, tasks and, for a manager, the schedule."""
+        issue_id = download_permission_issue_id(self.config_entry)
         try:
             info = await self.client.async_get_download_info()
-            return SynoDownloadData(
+            data = SynoDownloadData(
                 info=info,
                 statistic=await self.client.async_get_download_statistic(),
                 tasks=tuple(await self.client.async_get_download_tasks()),
@@ -349,7 +355,17 @@ class SynoDownloadCoordinator(SynoGroupCoordinator[SynoDownloadData]):
                 ),
             )
         except SynoPermissionDenied as err:
-            # No new login: the permission has to be granted in DSM.
+            # No new login: the permission has to be granted in DSM. A repair
+            # issue tells so, the entities stay unavailable until then.
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="download_station_permission",
+                translation_placeholders={"name": self.config_entry.title},
+            )
             raise UpdateFailed(
                 f"The account lacks the permission for Download Station: {err.detail}"
             ) from err
@@ -357,6 +373,8 @@ class SynoDownloadCoordinator(SynoGroupCoordinator[SynoDownloadData]):
             raise ConfigEntryAuthFailed(str(err)) from err
         except SynoApiError as err:
             raise UpdateFailed(str(err)) from err
+        ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        return data
 
 
 class SynoPollCoordinator[T](SynoGroupCoordinator[T]):

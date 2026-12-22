@@ -418,6 +418,12 @@
       }
     }
   },
+  "issues": {
+    "download_station_permission": {
+      "title": "Konto von {name} darf Download Station nicht verwenden",
+      "description": "Das NAS lehnt das Konto von {name} für Download Station ab, deshalb bleiben die zugehörigen Entitäten nicht verfügbar. Dem Konto in DSM die Berechtigung für Download Station erteilen (Systemsteuerung > Benutzer und Gruppe > Konto bearbeiten > Anwendungen) oder die Gruppe Download Station über „Neu konfigurieren“ abwählen."
+    }
+  },
   "exceptions": {
     "vmm_cluster_unavailable": {
       "message": "Virtual Machine Manager ist nicht bereit oder der Host von {name} ist offline (Fehlercode {code})."

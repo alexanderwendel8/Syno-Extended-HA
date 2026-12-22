@@ -32,9 +32,9 @@ from custom_components.syno_extended.diagnostics import (
 
 from .conftest import CONTAINER_RUNNING, CONTAINER_STOPPED, PROJECT, SERIAL
 
-STATUS = "sensor.pihole_status"
-RUNNING = "switch.pihole_running"
-RESTART = "button.pihole_restart"
+STATUS = "sensor.ds920_pihole_status"
+RUNNING = "switch.ds920_pihole_running"
+RESTART = "button.ds920_pihole_restart"
 
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -97,20 +97,20 @@ async def test_containers(
     assert device.manufacturer == "Synology"
 
     assert hass.states.get(STATUS).state == "running"
-    assert hass.states.get("sensor.pihole_image").state == "pihole/pihole:latest"
-    assert hass.states.get("sensor.pihole_cpu_usage").state == "1.5"
-    assert hass.states.get("sensor.pihole_memory_usage").state == "2.5"
+    assert hass.states.get("sensor.ds920_pihole_image").state == "pihole/pihole:latest"
+    assert hass.states.get("sensor.ds920_pihole_cpu_usage").state == "1.5"
+    assert hass.states.get("sensor.ds920_pihole_memory_usage").state == "2.5"
     # Bytes from the NAS, shown as MiB.
-    memory = hass.states.get("sensor.pihole_memory_used")
+    memory = hass.states.get("sensor.ds920_pihole_memory_used")
     assert float(memory.state) == 50
     assert memory.attributes["unit_of_measurement"] == "MiB"
     assert hass.states.get(RUNNING).state == STATE_ON
     assert hass.states.get(RESTART) is not None
 
     # A stopped container has no load.
-    assert hass.states.get("sensor.db_status").state == "exited"
-    assert hass.states.get("sensor.db_cpu_usage").state == STATE_UNKNOWN
-    assert hass.states.get("switch.db_running").state == STATE_OFF
+    assert hass.states.get("sensor.ds920_db_status").state == "exited"
+    assert hass.states.get("sensor.ds920_db_cpu_usage").state == STATE_UNKNOWN
+    assert hass.states.get("switch.ds920_db_running").state == STATE_OFF
 
     entities = er.async_get(hass)
     assert entities.async_get(STATUS).unique_id == f"{SERIAL}_container_pihole_status"
@@ -137,7 +137,7 @@ async def test_switch_and_button(
     requests = mock_api["containers"].await_count
 
     await hass.services.async_call(
-        "switch", "turn_on", {"entity_id": "switch.db_running"}, blocking=True
+        "switch", "turn_on", {"entity_id": "switch.ds920_db_running"}, blocking=True
     )
     mock_api["container_action"].assert_awaited_with("db", "start")
     assert mock_api["containers"].await_count == requests + 1
@@ -178,7 +178,7 @@ async def test_action_errors(
     mock_api["container_action"].side_effect = error
     with pytest.raises(HomeAssistantError) as err:
         await hass.services.async_call(
-            "switch", "turn_on", {"entity_id": "switch.db_running"}, blocking=True
+            "switch", "turn_on", {"entity_id": "switch.ds920_db_running"}, blocking=True
         )
     assert err.value.translation_domain == DOMAIN
     assert err.value.translation_key == key
@@ -204,15 +204,15 @@ async def test_containers_come_and_go(
     }
     assert hass.states.get(STATUS).state == "paused"
     assert hass.states.get(RUNNING).state == STATE_ON
-    assert hass.states.get("sensor.db_status") is None
+    assert hass.states.get("sensor.ds920_db_status") is None
     # A state the integration does not know is unknown.
-    assert hass.states.get("sensor.grafana_status").state == STATE_UNKNOWN
-    assert hass.states.get("switch.grafana_running").state == STATE_OFF
+    assert hass.states.get("sensor.ds920_grafana_status").state == STATE_UNKNOWN
+    assert hass.states.get("switch.ds920_grafana_running").state == STATE_OFF
 
     # A deleted container that comes back gets its entities again.
     mock_api["containers"].return_value = [CONTAINER_RUNNING, CONTAINER_STOPPED]
     await _poll(hass)
-    assert hass.states.get("sensor.db_status").state == "exited"
+    assert hass.states.get("sensor.ds920_db_status").state == "exited"
 
 
 async def test_update_errors(
@@ -227,14 +227,14 @@ async def test_update_errors(
     mock_api["container_resources"].side_effect = SynoPermissionDenied()
     await _poll(hass)
     assert hass.states.get(STATUS).state == "running"
-    assert hass.states.get("sensor.pihole_cpu_usage").state == STATE_UNKNOWN
+    assert hass.states.get("sensor.ds920_pihole_cpu_usage").state == STATE_UNKNOWN
     assert caplog.text.count("Container Manager: load failed") == 1
     # Logged once, not at every update.
     await _poll(hass)
     assert caplog.text.count("Container Manager: load failed") == 1
     mock_api["container_resources"].side_effect = None
     await _poll(hass)
-    assert hass.states.get("sensor.pihole_cpu_usage").state == "1.5"
+    assert hass.states.get("sensor.ds920_pihole_cpu_usage").state == "1.5"
 
     mock_api["containers"].side_effect = SynoApiError("busy")
     await _poll(hass)
@@ -312,16 +312,22 @@ async def test_projects(
     assert devices["pihole"].via_device_id == project.id
     assert devices["db"].via_device_id == devices["DS920+"].id
 
-    assert hass.states.get("sensor.dns_project_status").state == "running"
-    assert hass.states.get("sensor.dns_project_containers").state == "1"
-    assert hass.states.get("switch.dns_project_running").state == STATE_ON
+    assert hass.states.get("sensor.ds920_dns_project_status").state == "running"
+    assert hass.states.get("sensor.ds920_dns_project_containers").state == "1"
+    assert hass.states.get("switch.ds920_dns_project_running").state == STATE_ON
 
     await hass.services.async_call(
-        "switch", "turn_off", {"entity_id": "switch.dns_project_running"}, blocking=True
+        "switch",
+        "turn_off",
+        {"entity_id": "switch.ds920_dns_project_running"},
+        blocking=True,
     )
     mock_api["project_action"].assert_awaited_with("project-1", "stop")
     await hass.services.async_call(
-        "switch", "turn_on", {"entity_id": "switch.dns_project_running"}, blocking=True
+        "switch",
+        "turn_on",
+        {"entity_id": "switch.ds920_dns_project_running"},
+        blocking=True,
     )
     mock_api["project_action"].assert_awaited_with("project-1", "start")
 
@@ -356,7 +362,7 @@ async def test_project_action_errors(
         await hass.services.async_call(
             "switch",
             "turn_on",
-            {"entity_id": "switch.dns_project_running"},
+            {"entity_id": "switch.ds920_dns_project_running"},
             blocking=True,
         )
     assert err.value.translation_key == key
@@ -378,8 +384,8 @@ async def test_projects_come_and_go(
     await _poll(hass)
     devices = _devices(hass, container_entry)
     assert devices["pihole"].via_device_id == devices["dns"].id
-    assert hass.states.get("sensor.dns_project_status").state == "error"
-    assert hass.states.get("switch.dns_project_running").state == STATE_OFF
+    assert hass.states.get("sensor.ds920_dns_project_status").state == "error"
+    assert hass.states.get("switch.ds920_dns_project_running").state == STATE_OFF
 
     # Renamed, with a state the integration does not know and a short ID.
     mock_api["projects"].return_value = [
@@ -389,14 +395,14 @@ async def test_projects_come_and_go(
     devices = _devices(hass, container_entry)
     assert "dns" not in devices
     assert devices["pihole"].via_device_id == devices["resolver"].id
-    assert hass.states.get("sensor.dns_project_status").state == STATE_UNKNOWN
+    assert hass.states.get("sensor.ds920_dns_project_status").state == STATE_UNKNOWN
 
     # A refused request keeps the last known projects; logged once.
     mock_api["projects"].side_effect = SynoApiError("busy")
     await _poll(hass)
     await _poll(hass)
     assert "resolver" in _devices(hass, container_entry)
-    assert hass.states.get("sensor.dns_project_status").state == STATE_UNKNOWN
+    assert hass.states.get("sensor.ds920_dns_project_status").state == STATE_UNKNOWN
     assert caplog.text.count("Container Manager: projects failed") == 1
 
     # The project is deleted: its device goes, the container returns to the NAS.
@@ -406,4 +412,4 @@ async def test_projects_come_and_go(
     devices = _devices(hass, container_entry)
     assert "resolver" not in devices
     assert devices["pihole"].via_device_id == devices["DS920+"].id
-    assert hass.states.get("sensor.dns_project_status") is None
+    assert hass.states.get("sensor.ds920_dns_project_status") is None

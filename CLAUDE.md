@@ -29,6 +29,11 @@
 - Passwort, Benutzername, Host, Sitzungs-ID, SynoToken, Geräte-ID und Seriennummer nie loggen; in Diagnosedaten
   schwärzen. Fehlermeldungen nennen Felder und Fehlercodes, keine Werte.
 - Ein Config Entry je NAS; die Seriennummer ist die Unique ID.
+- Entitäten von Geräten unterhalb des NAS (virtuelle Maschine, Container, Projekt) erben
+  von `SynoChildEntity`: Die vorgeschlagene Entitäts-ID beginnt mit dem Namen des NAS,
+  bereits registrierte Entitäten behalten ihre ID. Sensoren, deren Wert das NAS für ein
+  Objekt nicht meldet (`optional=True`), entstehen nicht und werden über `_reported` aus
+  der Registry entfernt.
 - **API-Gruppen:** Funktionen jenseits der Systeminformationen gehören zu einer Gruppe aus
   `const.API_GROUPS` (Container Manager, Download Station, Virtual Machine Manager sowie Auslastung, Speicher und DSM-Aktualisierung von DSM selbst). Der Schritt
   `api_groups` im Config Flow (Ersteinrichtung und Neu konfigurieren) bietet nur Gruppen an,
