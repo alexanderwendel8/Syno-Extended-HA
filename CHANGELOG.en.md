@@ -7,6 +7,11 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+### Development
+
+- The scheduled runs (validation, check of external components, Dependabot) run daily
+  between 0 and 4 o'clock Central European time instead of weekly.
+
 ## 0.3.3
 
 A notice under "Repairs" if the account lacks the permission for Download Station, entity

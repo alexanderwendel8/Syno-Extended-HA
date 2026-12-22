@@ -422,11 +422,11 @@ Bei jedem Push und Pull Request laufen auf GitHub automatisch:
 - **Validate:** `hassfest` (Prüfung durch Home Assistant) und die HACS-Prüfung
 
 Die verwendeten GitHub Actions sind auf einen Commit-SHA mit der Version als Kommentar
-festgelegt. [Dependabot](.github/dependabot.yml) prüft wöchentlich auf neue Versionen und
+festgelegt. [Dependabot](.github/dependabot.yml) prüft täglich in der Nacht auf neue Versionen und
 schlägt Updates als Pull Request vor.
 
 Zusätzlich prüft der Workflow [`update-check.yml`](.github/workflows/update-check.yml)
-jeden Montag alle externen Komponenten und legt für jede veraltete Komponente ein Issue mit
+jede Nacht alle externen Komponenten und legt für jede veraltete Komponente ein Issue mit
 dem Label `aktualisierung` an:
 - **GitHub Actions** in `.github/workflows` (neues Release)
 - **Python-Pakete**, die in `requirements_test.txt` oder den Workflows fest gepinnt sind

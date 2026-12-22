@@ -7,6 +7,11 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ## Unreleased
 
+### Entwicklung
+
+- Die geplanten Läufe (Validierung, Prüfung externer Komponenten, Dependabot) laufen
+  täglich zwischen 0 und 4 Uhr mitteleuropäischer Zeit statt wöchentlich.
+
 ## 0.3.3
 
 Ein Hinweis unter „Reparaturen“, wenn dem Konto die Berechtigung für Download Station
