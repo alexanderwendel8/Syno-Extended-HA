@@ -28,7 +28,7 @@ Tested on three devices:
 | Environment | Version |
 |---|---|
 | Home Assistant | 2026.12.0 (Home Assistant OS 18.4) |
-| Syno Extended | 0.3.1b3 (queries, DS718+) as well as 0.3.1 and 0.3.2b1 (queries, DS1825+ and DS916+); switches, buttons and action with the pre-releases 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (containers) and 0.2.0b2 (projects) |
+| Syno Extended | 0.3.1b3 (queries, DS718+) as well as 0.3.1, 0.3.2b1 and 0.3.3b1 (queries, DS1825+ and DS916+); switches, buttons and action with the pre-releases 0.0.1b9 (Virtual Machine Manager, Download Station), 0.2.0b1 (containers) and 0.2.0b2 (projects) |
 | Synology DS718+ | DSM 7.4.1-90080 Update 2, Virtual Machine Manager with one host and one virtual machine, Download Station 4.1-5012 with two tasks, Container Manager with one project and one container, one volume and one drive |
 | Synology DS1825+ | DSM 7.4.1-90080 Update 2, three encrypted volumes, eight drives (three of them SSDs, one unused), Virtual Machine Manager with six virtual machines, Container Manager with 13 projects and 27 containers; queries only |
 | Synology DS916+ | DSM 7.4.1-90080 Update 2, login with 2-factor authentication, two volumes, eight drives (four of them in a DX513 expansion unit, two SSDs), Virtual Machine Manager with six virtual machines, Download Station 4.1-5012 with 16 tasks, Container Manager with one container; queries only |

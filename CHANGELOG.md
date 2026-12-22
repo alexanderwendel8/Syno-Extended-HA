@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ## Unreleased
 
+## 0.3.3
+
+Ein Hinweis unter „Reparaturen“, wenn dem Konto die Berechtigung für Download Station
+fehlt, Entitäts-IDs mit dem Namen des NAS für virtuelle Maschinen, Container und Projekte
+und kein leerer Beschreibungs-Sensor mehr. **Hinweis und Beschreibungs-Sensor an einer
+DS1825+, DS916+ und DS718+ geprüft; die neuen Entitäts-IDs nur mit automatischen Tests.**
+
 ### Neu
 
 - Download Station: Fehlt dem Konto die Berechtigung, zeigt Home Assistant einen Hinweis
