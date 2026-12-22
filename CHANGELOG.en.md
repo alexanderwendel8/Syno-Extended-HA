@@ -7,6 +7,11 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+### Development
+
+- GitHub Action `softprops/action-gh-release` v3.1.0 in the release and pre-release
+  workflows (previously v3.0.6).
+
 ## 0.3.2
 
 Fixes from testing on two more devices: the project status knows "Build failed", and SSDs

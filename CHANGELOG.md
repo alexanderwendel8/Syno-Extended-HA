@@ -7,6 +7,11 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ## Unreleased
 
+### Entwicklung
+
+- GitHub Action `softprops/action-gh-release` v3.1.0 in den Workflows für Releases und
+  Vorabversionen (bisher v3.0.6).
+
 ## 0.3.2
 
 Korrekturen aus dem Test an zwei weiteren Geräten: Der Projektstatus kennt
