@@ -418,6 +418,12 @@
       }
     }
   },
+  "issues": {
+    "download_station_permission": {
+      "title": "Account of {name} may not use Download Station",
+      "description": "The NAS refuses the account of {name} for Download Station, so its entities stay unavailable. Grant the account the permission for Download Station in DSM (Control Panel > User & Group > edit the account > Applications), or turn the group Download Station off with \"Reconfigure\"."
+    }
+  },
   "exceptions": {
     "vmm_cluster_unavailable": {
       "message": "Virtual Machine Manager is not ready or the host of {name} is offline (error code {code})."

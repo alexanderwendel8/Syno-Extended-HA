@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Iterable
 from typing import Any
 
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
-from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.entity_platform import (
+    AddConfigEntryEntitiesCallback,
+    EntityPlatform,
+)
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import slugify
 
 from .api import (
     DOCKER_ERROR_START_FAILED,
@@ -86,6 +91,33 @@ class SynoSystemEntity(CoordinatorEntity[SynoSystemCoordinator]):
         self._attr_device_info = nas_device_info(info, coordinator.config_entry.title)
 
 
+class SynoChildEntity(Entity):
+    """Entity of a device below the NAS: a machine, container or project.
+
+    Home Assistant derives an entity ID from the names of device and entity
+    only, so objects of the same name on two NAS would differ by a counter.
+    Suggests an ID that starts with the name of the NAS instead, as the IDs
+    of the NAS device do. An entity that is already registered keeps its ID.
+    """
+
+    # Name of the NAS and of the object, set by the subclass.
+    _nas_name: str
+    _object_name: str
+
+    def add_to_platform_start(
+        self,
+        hass: HomeAssistant,
+        platform: EntityPlatform,
+        parallel_updates: asyncio.Semaphore | None,
+    ) -> None:
+        """Suggest the entity ID once the name of the entity is known."""
+        super().add_to_platform_start(hass, platform, parallel_updates)
+        if self.entity_id is None:
+            parts = (self._nas_name, self._object_name, self.suggested_object_id)
+            object_id = slugify(" ".join(part for part in parts if part))
+            self.entity_id = f"{platform.domain}.{object_id}"
+
+
 def _via_nas(coordinator: SynoVmmCoordinator) -> dict[str, Any]:
     """Return the link of a child device to the NAS device."""
     if SUPPORTS_VIA_DEVICE_ID:
@@ -104,7 +136,7 @@ def vm_device_info(coordinator: SynoVmmCoordinator, guest: SynoVmGuest) -> Devic
     )
 
 
-class SynoVmEntity(CoordinatorEntity[SynoVmmCoordinator]):
+class SynoVmEntity(SynoChildEntity, CoordinatorEntity[SynoVmmCoordinator]):
     """Entity of a virtual machine; each machine is a device of its own."""
 
     _attr_has_entity_name = True
@@ -119,6 +151,8 @@ class SynoVmEntity(CoordinatorEntity[SynoVmmCoordinator]):
         super().__init__(coordinator)
         self.entity_description = description
         self._guest_id = guest.id
+        self._nas_name = coordinator.config_entry.title
+        self._object_name = guest.name
         self._attr_unique_id = f"{coordinator.serial}_vm_{guest.id}_{description.key}"
         self._attr_device_info = vm_device_info(coordinator, guest)
 
@@ -352,7 +386,7 @@ class SynoDownloadEntity(CoordinatorEntity[SynoDownloadCoordinator]):
         await self.coordinator.async_refresh_after_change()
 
 
-class SynoContainerEntity(CoordinatorEntity[SynoContainerCoordinator]):
+class SynoContainerEntity(SynoChildEntity, CoordinatorEntity[SynoContainerCoordinator]):
     """Entity of a container; each container is a device of its own."""
 
     _attr_has_entity_name = True
@@ -367,6 +401,8 @@ class SynoContainerEntity(CoordinatorEntity[SynoContainerCoordinator]):
         super().__init__(coordinator)
         self.entity_description = description
         self._name = container.name
+        self._nas_name = coordinator.config_entry.title
+        self._object_name = container.name
         self._attr_unique_id = (
             f"{coordinator.serial}_container_{container.name}_{description.key}"
         )
@@ -441,7 +477,7 @@ async def _async_docker_action(
     await coordinator.async_refresh_after_change()
 
 
-class SynoProjectEntity(CoordinatorEntity[SynoContainerCoordinator]):
+class SynoProjectEntity(SynoChildEntity, CoordinatorEntity[SynoContainerCoordinator]):
     """Entity of a Compose project; each project is a device of its own."""
 
     _attr_has_entity_name = True
@@ -457,6 +493,8 @@ class SynoProjectEntity(CoordinatorEntity[SynoContainerCoordinator]):
         self.entity_description = description
         self._project_id = project.id
         self._name = project.name
+        self._nas_name = coordinator.config_entry.title
+        self._object_name = project.name
         self._attr_unique_id = (
             f"{coordinator.serial}_project_{project.id}_{description.key}"
         )

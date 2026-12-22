@@ -32,10 +32,10 @@ from custom_components.syno_extended.diagnostics import (
 
 from .conftest import SERIAL, VM_OFF, VM_RUNNING, VMM_HOST, VMM_STORAGE
 
-STATUS = "sensor.windows_11_status"
-POWER = "switch.windows_11_power"
-FORCE_OFF = "button.windows_11_force_power_off"
-AUTOSTART = "select.windows_11_autostart"
+STATUS = "sensor.ds920_windows_11_status"
+POWER = "switch.ds920_windows_11_power"
+FORCE_OFF = "button.ds920_windows_11_force_power_off"
+AUTOSTART = "select.ds920_windows_11_autostart"
 
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -97,29 +97,61 @@ async def test_virtual_machines(
     assert vm.manufacturer == "Synology"
 
     assert hass.states.get(STATUS).state == "running"
-    assert hass.states.get("sensor.windows_11_virtual_cpus").state == "4"
-    assert hass.states.get("sensor.windows_11_memory").state == "8192"
+    assert hass.states.get("sensor.ds920_windows_11_virtual_cpus").state == "4"
+    assert hass.states.get("sensor.ds920_windows_11_memory").state == "8192"
     assert hass.states.get(AUTOSTART).state == "last_state"
     # Both virtual disks together, shown in GiB.
-    assert hass.states.get("sensor.windows_11_disk_size").state == "150.0"
-    assert hass.states.get("sensor.windows_11_storage").state == "VM Storage 1"
+    assert hass.states.get("sensor.ds920_windows_11_disk_size").state == "150.0"
+    assert hass.states.get("sensor.ds920_windows_11_storage").state == "VM Storage 1"
     assert (
-        hass.states.get("sensor.windows_11_mac_address").state
+        hass.states.get("sensor.ds920_windows_11_mac_address").state
         == "02:11:32:2c:2f:7b, 02:11:32:2c:2f:7c"
     )
     # Both network cards are in the same network.
-    assert hass.states.get("sensor.windows_11_network").state == "Default VM Network"
-    assert hass.states.get("sensor.windows_11_description").state == "Office PC"
+    assert (
+        hass.states.get("sensor.ds920_windows_11_network").state == "Default VM Network"
+    )
+    assert hass.states.get("sensor.ds920_windows_11_description").state == "Office PC"
     assert hass.states.get(POWER).state == STATE_ON
     assert hass.states.get(FORCE_OFF) is not None
 
-    assert hass.states.get("sensor.debian_status").state == "shutdown"
-    assert hass.states.get("select.debian_autostart").state == "off"
-    for key in ("disk_size", "storage", "mac_address", "network", "description"):
-        assert hass.states.get(f"sensor.debian_{key}").state == STATE_UNKNOWN
-    assert hass.states.get("switch.debian_power").state == STATE_OFF
+    assert hass.states.get("sensor.ds920_debian_status").state == "shutdown"
+    assert hass.states.get("select.ds920_debian_autostart").state == "off"
+    for key in ("disk_size", "storage", "mac_address", "network"):
+        assert hass.states.get(f"sensor.ds920_debian_{key}").state == STATE_UNKNOWN
+    # A machine without a description gets no sensor for it.
+    assert hass.states.get("sensor.ds920_debian_description") is None
+    assert hass.states.get("switch.ds920_debian_power").state == STATE_OFF
     # Values the NAS does not report are unknown.
-    assert hass.states.get("sensor.debian_memory").state == STATE_UNKNOWN
+    assert hass.states.get("sensor.ds920_debian_memory").state == STATE_UNKNOWN
+
+
+async def test_registered_entities(
+    hass: HomeAssistant, vmm_entry: MockConfigEntry, mock_api: dict[str, AsyncMock]
+) -> None:
+    """A registered entity keeps its ID; a sensor without a value is removed."""
+    registry = er.async_get(hass)
+    old_status = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{SERIAL}_vm_{VM_RUNNING.id}_status",
+        config_entry=vmm_entry,
+        suggested_object_id="windows_11_status",
+    )
+    old_description = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{SERIAL}_vm_{VM_OFF.id}_description",
+        config_entry=vmm_entry,
+        suggested_object_id="debian_description",
+    )
+    await _setup(hass, vmm_entry)
+    # Registered before the IDs started with the name of the NAS.
+    assert old_status.entity_id == "sensor.windows_11_status"
+    assert hass.states.get(old_status.entity_id).state == "running"
+    assert hass.states.get(STATUS) is None
+    assert registry.async_get(old_description.entity_id) is None
+    assert hass.states.get(old_description.entity_id) is None
 
 
 async def test_hosts_and_storages(
@@ -220,13 +252,13 @@ async def test_power_switch_and_button(
         replace(VM_OFF, status="preparing"),
     ]
     await hass.services.async_call(
-        "switch", "turn_on", {"entity_id": "switch.debian_power"}, blocking=True
+        "switch", "turn_on", {"entity_id": "switch.ds920_debian_power"}, blocking=True
     )
     mock_api["vmm_guest_action"].assert_awaited_with("guest-2", "poweron")
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
     await hass.async_block_till_done(wait_background_tasks=True)
     # A machine that is being prepared for its start counts as on.
-    assert hass.states.get("switch.debian_power").state == STATE_ON
+    assert hass.states.get("switch.ds920_debian_power").state == STATE_ON
 
     await hass.services.async_call(
         "button", "press", {"entity_id": FORCE_OFF}, blocking=True
@@ -294,7 +326,10 @@ async def test_action_errors(
     mock_api["vmm_guest_action"].side_effect = error
     with pytest.raises(HomeAssistantError) as err:
         await hass.services.async_call(
-            "switch", "turn_on", {"entity_id": "switch.debian_power"}, blocking=True
+            "switch",
+            "turn_on",
+            {"entity_id": "switch.ds920_debian_power"},
+            blocking=True,
         )
     assert err.value.translation_domain == DOMAIN
     assert err.value.translation_key == key
@@ -318,15 +353,15 @@ async def test_machines_come_and_go(
         "Windows 12": f"{SERIAL}_vm_guest-1",
         "Home Assistant OS": f"{SERIAL}_vm_guest-3",
     }
-    assert hass.states.get("sensor.home_assistant_os_status").state == "shutdown"
-    assert hass.states.get("sensor.debian_status") is None
+    assert hass.states.get("sensor.ds920_home_assistant_os_status").state == "shutdown"
+    assert hass.states.get("sensor.ds920_debian_status") is None
     # The entity ID of a renamed machine stays.
     assert hass.states.get(STATUS).state == "running"
 
     # A deleted machine that comes back gets its entities again.
     mock_api["vmm_guests"].return_value = [VM_RUNNING, VM_OFF]
     await _poll(hass)
-    assert hass.states.get("sensor.debian_status").state == "shutdown"
+    assert hass.states.get("sensor.ds920_debian_status").state == "shutdown"
 
 
 async def test_update_errors(

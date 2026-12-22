@@ -7,6 +7,19 @@ All notable changes to this integration. New entries first go under
 
 ## Unreleased
 
+### New
+
+- Download Station: if the account lacks the permission, Home Assistant shows a notice
+  under "Repairs"; it goes away once the query works again or the entry is unloaded.
+
+### Changed
+
+- New entities of virtual machines, containers and projects get an entity ID that starts
+  with the name of the NAS (e.g. `sensor.ds920_windows_11_status`). Entities that already
+  exist keep their ID.
+- The description sensor of a virtual machine is only created if the machine has a
+  description; an existing sensor without a value is removed.
+
 ### Development
 
 - GitHub Action `softprops/action-gh-release` v3.1.0 in the release and pre-release
