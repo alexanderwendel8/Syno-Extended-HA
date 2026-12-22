@@ -5,8 +5,9 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    # Weekly, to notice new Home Assistant or HACS requirements.
-    - cron: "17 4 * * 1"
+    # Daily at 00:17 UTC (01:17 or 02:17 in Central European time), to notice
+    # new Home Assistant or HACS requirements.
+    - cron: "17 0 * * *"
   workflow_dispatch:
 
 permissions:

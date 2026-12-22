@@ -6,13 +6,19 @@ updates:
   - package-ecosystem: pip
     directory: "/"
     schedule:
-      interval: weekly
+      # Daily at 02:10.
+      interval: cron
+      cronjob: "10 2 * * *"
+      timezone: Europe/Berlin
   # GitHub Actions in .github/workflows are pinned to a commit SHA with the
   # version as a comment; Dependabot updates both.
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
+      # Daily at 02:25.
+      interval: cron
+      cronjob: "25 2 * * *"
+      timezone: Europe/Berlin
     groups:
       github-actions:
         patterns:
