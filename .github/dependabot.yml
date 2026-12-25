@@ -10,6 +10,10 @@ updates:
       interval: cron
       cronjob: "10 2 * * *"
       timezone: Europe/Berlin
+    ignore:
+      # Limited on purpose in requirements_test.txt (see the comment there);
+      # remove together with that limit.
+      - dependency-name: habluetooth
   # GitHub Actions in .github/workflows are pinned to a commit SHA with the
   # version as a comment; Dependabot updates both.
   - package-ecosystem: github-actions

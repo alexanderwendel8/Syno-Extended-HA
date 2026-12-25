@@ -9,6 +9,10 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ### Entwicklung
 
+- GitHub Action `softprops/action-gh-release` v3.1.1 in den Workflows für Releases und
+  Vorabversionen (bisher v3.1.0).
+- Dependabot schlägt für `habluetooth` keine Aktualisierung mehr vor; die Grenze in
+  `requirements_test.txt` ist Absicht.
 - Die geplanten Läufe (Validierung, Prüfung externer Komponenten, Dependabot) laufen
   täglich zwischen 0 und 4 Uhr mitteleuropäischer Zeit statt wöchentlich.
 
