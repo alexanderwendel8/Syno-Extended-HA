@@ -5,9 +5,11 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    # Daily at 00:17 UTC (01:17 or 02:17 in Central European time), to notice
-    # new Home Assistant or HACS requirements.
-    - cron: "17 0 * * *"
+    # Daily, to notice new Home Assistant or HACS requirements. Meant to run
+    # between 0 and 4 o'clock Central European time. GitHub started the
+    # scheduled runs of this repository about five and a half hours late
+    # (observed 2026-12-23 to 2026-12-26), so the schedule is that much early.
+    - cron: "30 19 * * *"
   workflow_dispatch:
 
 permissions:

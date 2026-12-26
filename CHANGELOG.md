@@ -9,6 +9,9 @@ Alle nennenswerten Änderungen an dieser Integration. Neue Einträge kommen zuer
 
 ### Entwicklung
 
+- Validierung und Prüfung externer Komponenten sind auf 19:30 und 19:45 UTC vorgezogen,
+  weil GitHub die geplanten Läufe fünf bis sechs Stunden verspätet startet; so beginnen
+  sie wieder zwischen 0 und 4 Uhr mitteleuropäischer Zeit.
 - GitHub Action `softprops/action-gh-release` v3.1.1 in den Workflows für Releases und
   Vorabversionen (bisher v3.1.0).
 - Dependabot schlägt für `habluetooth` keine Aktualisierung mehr vor; die Grenze in

@@ -7,8 +7,10 @@ name: Update check
 
 on:
   schedule:
-    # Daily at 00:41 UTC (01:41 or 02:41 in Central European time).
-    - cron: "41 0 * * *"
+    # Daily, meant to run between 0 and 4 o'clock Central European time. GitHub
+    # started the scheduled runs of this repository about six hours late
+    # (observed 2026-12-23 to 2026-12-26), so the schedule is that much early.
+    - cron: "45 19 * * *"
   workflow_dispatch:
 
 concurrency:
